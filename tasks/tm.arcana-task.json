@@ -1,12 +1,12 @@
 {
   "format": "arcana-task/v1",
-  "exportedAt": "2026-10-22T03:06:40.251Z",
+  "exportedAt": "2026-12-04T00:15:05.052Z",
   "graph": {
     "schemaVersion": 1,
     "metadata": {
       "id": "tm",
       "name": "TM",
-      "description": "Ticketmaster account generator: signup -> email verification -> SMS verification, then re-reads the saved email in account settings to confirm the account exists before saving it.",
+      "description": "Ticketmaster account generator for 23 Ticketmaster sites (US, Canada, Mexico, UK, Ireland, France, Germany and the rest of Europe, Australia, New Zealand, UAE, South Africa): pick the region, then signup -> email verification -> SMS verification, then confirms the signed-in account (email + phone verified) from the identity token and saves the session cookies with the account under that region's site.",
       "tags": [
         "ticketmaster",
         "account-generator",
@@ -22,7 +22,7 @@
       "imap",
       "sms"
     ],
-    "version": "0.3.23",
+    "version": "0.4.0",
     "variables": [],
     "runSchema": {
       "schemaVersion": 1,
@@ -83,7 +83,131 @@
           "type": "section",
           "id": "about",
           "label": "One account per address and email",
-          "hint": "Creates and verifies one Ticketmaster account per run, then saves it to the Database. Pair addresses on Identity with emails on Email; Run limit on the Email tab caps how many emails this batch takes, and Order shuffles them first. The SMS tab picks the number provider, its service and country, and the price cap."
+          "hint": "Creates and verifies one Ticketmaster account per run on the region chosen below, then saves it to the Database. Pair addresses on Identity with emails on Email; Run limit on the Email tab caps how many emails this batch takes, and Order shuffles them first. The SMS tab picks the number provider, its service and country, and the price cap."
+        },
+        {
+          "id": "region",
+          "type": "select",
+          "label": "Ticketmaster region",
+          "default": "US",
+          "options": [
+            {
+              "value": "US",
+              "label": "United States (ticketmaster.com)",
+              "group": "North America"
+            },
+            {
+              "value": "CA",
+              "label": "Canada (ticketmaster.ca)",
+              "group": "North America"
+            },
+            {
+              "value": "MX",
+              "label": "Mexico (ticketmaster.com.mx)",
+              "group": "North America"
+            },
+            {
+              "value": "GB",
+              "label": "United Kingdom (ticketmaster.co.uk)",
+              "group": "Europe"
+            },
+            {
+              "value": "IE",
+              "label": "Ireland (ticketmaster.ie)",
+              "group": "Europe"
+            },
+            {
+              "value": "FR",
+              "label": "France (ticketmaster.fr)",
+              "group": "Europe"
+            },
+            {
+              "value": "DE",
+              "label": "Germany (ticketmaster.de)",
+              "group": "Europe"
+            },
+            {
+              "value": "NL",
+              "label": "Netherlands (ticketmaster.nl)",
+              "group": "Europe"
+            },
+            {
+              "value": "BE",
+              "label": "Belgium (ticketmaster.be)",
+              "group": "Europe"
+            },
+            {
+              "value": "ES",
+              "label": "Spain (ticketmaster.es)",
+              "group": "Europe"
+            },
+            {
+              "value": "IT",
+              "label": "Italy (ticketmaster.it)",
+              "group": "Europe"
+            },
+            {
+              "value": "AT",
+              "label": "Austria (ticketmaster.at)",
+              "group": "Europe"
+            },
+            {
+              "value": "CH",
+              "label": "Switzerland (ticketmaster.ch)",
+              "group": "Europe"
+            },
+            {
+              "value": "DK",
+              "label": "Denmark (ticketmaster.dk)",
+              "group": "Europe"
+            },
+            {
+              "value": "NO",
+              "label": "Norway (ticketmaster.no)",
+              "group": "Europe"
+            },
+            {
+              "value": "SE",
+              "label": "Sweden (ticketmaster.se)",
+              "group": "Europe"
+            },
+            {
+              "value": "FI",
+              "label": "Finland (ticketmaster.fi)",
+              "group": "Europe"
+            },
+            {
+              "value": "PL",
+              "label": "Poland (ticketmaster.pl)",
+              "group": "Europe"
+            },
+            {
+              "value": "CZ",
+              "label": "Czech Republic (ticketmaster.cz)",
+              "group": "Europe"
+            },
+            {
+              "value": "AU",
+              "label": "Australia (ticketmaster.com.au)",
+              "group": "Asia Pacific, Middle East & Africa"
+            },
+            {
+              "value": "NZ",
+              "label": "New Zealand (ticketmaster.co.nz)",
+              "group": "Asia Pacific, Middle East & Africa"
+            },
+            {
+              "value": "AE",
+              "label": "United Arab Emirates (ticketmaster.ae)",
+              "group": "Asia Pacific, Middle East & Africa"
+            },
+            {
+              "value": "ZA",
+              "label": "South Africa (ticketmaster.co.za)",
+              "group": "Asia Pacific, Middle East & Africa"
+            }
+          ],
+          "hint": "The Ticketmaster site the account is created on. Pick addresses from the same country on the Identity tab, since Ticketmaster checks the postal code, and prefer proxies in that country. Accounts are saved to the Database under that site, with its session cookies."
         }
       ]
     },
@@ -105,8 +229,8 @@
           "y": 316.75934388103053
         },
         "config": {
-          "url": "https://www.ticketmaster.com/",
-          "statusText": "Opening ticketmaster.com"
+          "url": "https://www.{{tmRegion.site}}/",
+          "statusText": "Opening {{tmRegion.site}}"
         }
       },
       {
@@ -277,16 +401,14 @@
       },
       {
         "id": "n_v4hxs2nq",
-        "kind": "click",
+        "kind": "evaluate",
         "position": {
           "x": 1131.4145276357262,
           "y": 406.80245554690663
         },
         "config": {
-          "delayMs": 0,
-          "force": false,
-          "timeoutMs": 120000,
-          "selector": "#privacyPolicyCheckbox-checkbox label",
+          "into": "termsBox",
+          "script": "const root = document.getElementById(\"privacyPolicyCheckbox-checkbox\") || document.querySelector('[id^=\"privacyPolicyCheckbox\"]');\nconst control = root && root.querySelector('input[type=\"checkbox\"], [role=\"checkbox\"]');\nconst ticked = () => !!control && (control.checked === true || control.getAttribute(\"aria-checked\") === \"true\");\nif (!root) return { found: false, ticked: false, why: \"the consent box is not on the page\" };\nif (ticked()) return { found: false, ticked: true };\nroot.scrollIntoView({ block: \"center\" });\nconst shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width >= 8 && r.height >= 8 && s.visibility !== \"hidden\" && s.display !== \"none\"; };\nconst center = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };\nconst points = [];\nif (control && shown(control)) points.push(center(control));\nconst squares = [...root.querySelectorAll(\"*\")].filter((el) => !el.closest(\"a\") && !el.querySelector(\"a\") && !(el.textContent || \"\").trim() && shown(el)).filter((el) => { const r = el.getBoundingClientRect(); return r.width <= 48 && r.height <= 48 && Math.abs(r.width - r.height) <= 8; });\nsquares.sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width);\nfor (const el of squares) points.push(center(el));\nconst label = root.querySelector(\"label\");\nif (label) { const r = label.getBoundingClientRect(); points.push({ x: r.left + 8, y: r.top + Math.min(10, r.height / 2) }); }\nfor (const p of points) {\n  const hit = document.elementFromPoint(p.x, p.y);\n  if (!hit || hit.closest(\"a\") || !(root.contains(hit) || hit === control)) continue;\n  // A little scatter inside the box, like a person aiming at it.\n  const jitter = () => Math.round((Math.random() - 0.5) * 4);\n  return { found: true, ticked: false, why: \"the click on the box did not tick it\", x: Math.round(p.x) + jitter(), y: Math.round(p.y) + jitter(), on: hit.tagName.toLowerCase() };\n}\nreturn { found: false, ticked: false, why: \"no point on the box is clear of the Terms/Privacy links\" };",
           "statusText": "Signup form: accepting the privacy policy"
         }
       },
@@ -547,8 +669,8 @@
           "delayMs": 0,
           "force": false,
           "timeoutMs": 120000,
-          "selector": "button:has-text(\"Not Right Now\")",
-          "statusText": "Dismissing the \"Not Right Now\" prompt"
+          "selector": "button:text-matches(\"^(Not Right Now|Not Now|Maybe Later|Skip|Pas maintenant|Plus tard|Ignorer|Nicht jetzt|Jetzt nicht|Später|Überspringen|Niet nu|Later|Overslaan|Ahora no|Ahora mismo no|Más tarde|Omitir|Non ora|Non adesso|Più tardi|Salta|Ikke nu|Ikke nå|Senere|Spring over|Hopp over|Inte nu|Senare|Hoppa över|Ei nyt|Myöhemmin|Ohita|Nie teraz|Później|Pomiń|Teď ne|Nyní ne|Později|Přeskočit)$\", \"i\"):visible",
+          "statusText": "Dismissing the optional passkey prompt"
         }
       },
       {
@@ -559,7 +681,7 @@
           "y": 790
         },
         "config": {
-          "catchLog": "No more \"Not Right Now\" prompts",
+          "catchLog": "No more passkey prompts",
           "catchLevel": "info"
         }
       },
@@ -571,10 +693,10 @@
           "y": 697.4643666713766
         },
         "config": {
-          "url": "https://www.ticketmaster.com/",
+          "url": "https://www.{{tmRegion.site}}/",
           "waitUntil": "domcontentloaded",
           "timeoutMs": 60000,
-          "statusText": "Opening ticketmaster.com to confirm the signed-in account"
+          "statusText": "Opening {{tmRegion.site}} to confirm the signed-in account"
         }
       },
       {
@@ -585,7 +707,7 @@
           "y": 696.4643666713766
         },
         "config": {
-          "script": "const COOKIE = \"id-token=\";\nfunction fromCookie() {\n  const all = document.cookie ? document.cookie.split(\";\").map((s) => s.trim()) : [];\n  const hit = all.find((c) => c.indexOf(COOKIE) === 0);\n  if (!hit) return { error: \"no id-token cookie\" };\n  let token = hit.slice(COOKIE.length);\n  try { token = decodeURIComponent(token); } catch (e) {}\n  const part = token.split(\".\")[1] || \"\";\n  if (!part) return { error: \"id-token is not a JWT\" };\n  const padded = part.replace(/-/g, \"+\").replace(/_/g, \"/\") + \"===\".slice((part.length + 3) % 4);\n  let claims = null;\n  try { claims = JSON.parse(atob(padded)); } catch (e) { return { error: \"id-token payload: \" + (e && e.message ? e.message : e) }; }\n  if (!claims || !claims.email) return { error: \"id-token has no email claim\" };\n  return {\n    found: true,\n    source: \"id-token cookie\",\n    email: claims.email,\n    firstName: claims.given_name || \"\",\n    lastName: claims.family_name || \"\",\n    phone: claims.phone_number || \"\",\n    emailVerified: !!claims.email_verified_at,\n    phoneVerified: !!claims.phone_number_verified_at,\n    expiresAt: claims.exp ? claims.exp * 1000 : 0\n  };\n}\nconst deadline = Date.now() + 10000;\nlet result = fromCookie();\nwhile (!result.found && Date.now() < deadline) {\n  await new Promise((r) => setTimeout(r, 1000));\n  result = fromCookie();\n}\nif (result.found) return result;\ntry {\n  const res = await fetch(\"https://identity.ticketmaster.com/json/user?hard=false&doNotTrack=false\", {\n    credentials: \"include\",\n    headers: { accept: \"application/json\" }\n  });\n  if (res.ok) {\n    const u = await res.json();\n    if (u && u.emailAddress) {\n      return {\n        found: true,\n        source: \"identity user endpoint\",\n        email: u.emailAddress,\n        firstName: u.firstName || \"\",\n        lastName: u.lastName || \"\",\n        phone: u.phoneNumber || \"\",\n        emailVerified: !!u.emailVerifiedAt,\n        phoneVerified: !!u.phoneNumberVerifiedAt,\n        expiresAt: 0\n      };\n    }\n    return { found: false, error: \"identity endpoint returned no email\" };\n  }\n  return { found: false, error: (result.error || \"\") + \"; identity HTTP \" + res.status + \" at \" + location.href };\n} catch (e) {\n  return { found: false, error: (result.error || \"\") + \"; identity fetch: \" + (e && e.message ? e.message : e) + \" at \" + location.href };\n}",
+          "script": "const COOKIE = \"id-token=\";\nfunction fromCookie() {\n  const all = document.cookie ? document.cookie.split(\";\").map((s) => s.trim()) : [];\n  const hit = all.find((c) => c.indexOf(COOKIE) === 0);\n  if (!hit) return { error: \"no id-token cookie\" };\n  let token = hit.slice(COOKIE.length);\n  try { token = decodeURIComponent(token); } catch (e) {}\n  const part = token.split(\".\")[1] || \"\";\n  if (!part) return { error: \"id-token is not a JWT\" };\n  const padded = part.replace(/-/g, \"+\").replace(/_/g, \"/\") + \"===\".slice((part.length + 3) % 4);\n  let claims = null;\n  try { claims = JSON.parse(atob(padded)); } catch (e) { return { error: \"id-token payload: \" + (e && e.message ? e.message : e) }; }\n  if (!claims || !claims.email) return { error: \"id-token has no email claim\" };\n  return {\n    found: true,\n    source: \"id-token cookie\",\n    email: claims.email,\n    firstName: claims.given_name || \"\",\n    lastName: claims.family_name || \"\",\n    phone: claims.phone_number || \"\",\n    emailVerified: !!claims.email_verified_at,\n    phoneVerified: !!claims.phone_number_verified_at,\n    expiresAt: claims.exp ? claims.exp * 1000 : 0\n  };\n}\nconst deadline = Date.now() + 10000;\nlet result = fromCookie();\nwhile (!result.found && Date.now() < deadline) {\n  await new Promise((r) => setTimeout(r, 1000));\n  result = fromCookie();\n}\nif (result.found) return result;\ntry {\n  const res = await fetch(\"https://identity.{{tmRegion.site}}/json/user?hard=false&doNotTrack=false\", {\n    credentials: \"include\",\n    headers: { accept: \"application/json\" }\n  });\n  if (res.ok) {\n    const u = await res.json();\n    if (u && u.emailAddress) {\n      return {\n        found: true,\n        source: \"identity user endpoint\",\n        email: u.emailAddress,\n        firstName: u.firstName || \"\",\n        lastName: u.lastName || \"\",\n        phone: u.phoneNumber || \"\",\n        emailVerified: !!u.emailVerifiedAt,\n        phoneVerified: !!u.phoneNumberVerifiedAt,\n        expiresAt: 0\n      };\n    }\n    return { found: false, error: \"identity endpoint returned no email\" };\n  }\n  return { found: false, error: (result.error || \"\") + \"; identity HTTP \" + res.status + \" at \" + location.href };\n} catch (e) {\n  return { found: false, error: (result.error || \"\") + \"; identity fetch: \" + (e && e.message ? e.message : e) + \" at \" + location.href };\n}",
           "into": "tmUser",
           "statusText": "Reading the signed-in account from the Ticketmaster session"
         }
@@ -626,9 +748,10 @@
           "email": "{{identity.email}}",
           "password": "{{identity.password}}",
           "status": "verified",
-          "site": "ticketmaster.com",
+          "site": "{{tmRegion.site}}",
           "session": true,
-          "statusText": "Saving the verified account and its browser session"
+          "statusText": "Saving the verified account and its browser session",
+          "notes": "Created on {{tmRegion.site}} ({{tmRegion.name}})"
         }
       },
       {
@@ -709,7 +832,7 @@
           "y": 170
         },
         "config": {
-          "site": "ticketmaster.com",
+          "site": "{{tmRegion.site}}",
           "emailLike": "{{identity.email}}",
           "into": "dbHit",
           "statusText": "Checking the Database for an existing Ticketmaster account"
@@ -826,9 +949,9 @@
         "config": {
           "email": "{{identity.email}}",
           "password": "",
-          "site": "ticketmaster.com",
+          "site": "{{tmRegion.site}}",
           "status": "active",
-          "label": "Ticketmaster.com",
+          "label": "{{tmRegion.label}}",
           "notes": "Already registered (detected at signup)",
           "statusText": "Email is already registered; saving it to the Database"
         }
@@ -995,92 +1118,6 @@
         }
       },
       {
-        "id": "n_phone_cc_us_ca",
-        "kind": "branch",
-        "position": {
-          "x": 400,
-          "y": 620
-        },
-        "config": {
-          "op": "matches",
-          "left": "{{smsRegion}}",
-          "right": "^(US|CA)$"
-        }
-      },
-      {
-        "id": "n_phone_cc_ca_branch",
-        "kind": "branch",
-        "position": {
-          "x": 400,
-          "y": 700
-        },
-        "config": {
-          "op": "==",
-          "left": "{{smsRegion}}",
-          "right": "CA"
-        }
-      },
-      {
-        "id": "n_phone_cc_open",
-        "kind": "click",
-        "position": {
-          "x": 500,
-          "y": 620
-        },
-        "config": {
-          "delayMs": 0,
-          "force": false,
-          "timeoutMs": 15000,
-          "selector": "[aria-haspopup=\"listbox\"]",
-          "statusText": "Phone country: opening the country menu"
-        }
-      },
-      {
-        "id": "n_phone_cc_pick",
-        "kind": "click",
-        "position": {
-          "x": 600,
-          "y": 620
-        },
-        "config": {
-          "delayMs": 0,
-          "force": false,
-          "timeoutMs": 15000,
-          "selector": "[role=\"option\"]:visible:has-text(\"Canada\")",
-          "statusText": "Phone country: selecting the visible Canada option"
-        }
-      },
-      {
-        "id": "n_phone_other_open",
-        "kind": "click",
-        "position": {
-          "x": 500,
-          "y": 760
-        },
-        "config": {
-          "delayMs": 0,
-          "force": false,
-          "timeoutMs": 15000,
-          "selector": "[aria-haspopup=\"listbox\"]",
-          "statusText": "Phone country: opening the country menu"
-        }
-      },
-      {
-        "id": "n_phone_other_pick",
-        "kind": "click",
-        "position": {
-          "x": 600,
-          "y": 760
-        },
-        "config": {
-          "delayMs": 0,
-          "force": false,
-          "timeoutMs": 15000,
-          "selector": "[role=\"option\"]:visible:has-text(\"Other\")",
-          "statusText": "Phone country: selecting the visible Other option"
-        }
-      },
-      {
         "id": "n_sms_otp_ready",
         "kind": "waitFor",
         "position": {
@@ -1193,110 +1230,6 @@
           "selector": ":text-matches(\"Access Denied|browsing activity|Reference #\", \"i\"):visible",
           "into": "blockMessage",
           "statusText": "Recording the visible page message that stopped this run"
-        }
-      },
-      {
-        "id": "n_phone_ca_options_wait",
-        "kind": "waitFor",
-        "position": {
-          "x": 540,
-          "y": 650
-        },
-        "config": {
-          "selector": "[role=\"option\"]:visible",
-          "state": "visible",
-          "timeoutMs": 10000,
-          "statusText": "Phone country: waiting for the open country menu"
-        }
-      },
-      {
-        "id": "n_phone_ca_options_read",
-        "kind": "extractAll",
-        "position": {
-          "x": 560,
-          "y": 650
-        },
-        "config": {
-          "selector": "[role=\"option\"]:visible",
-          "into": "phoneCountryOptions",
-          "progress": false
-        }
-      },
-      {
-        "id": "n_phone_ca_options_log",
-        "kind": "log",
-        "position": {
-          "x": 580,
-          "y": 650
-        },
-        "config": {
-          "message": "Phone country: requested {{smsRegion}}, selecting Canada; visible options: {{phoneCountryOptions}}"
-        }
-      },
-      {
-        "id": "n_phone_ca_selected",
-        "kind": "waitFor",
-        "position": {
-          "x": 620,
-          "y": 650
-        },
-        "config": {
-          "selector": "[aria-haspopup=\"listbox\"][aria-expanded=\"false\"]:visible:has-text(\"Canada\")",
-          "state": "visible",
-          "timeoutMs": 10000,
-          "statusText": "Phone country: confirming Canada is selected before renting a number"
-        }
-      },
-      {
-        "id": "n_phone_other_options_wait",
-        "kind": "waitFor",
-        "position": {
-          "x": 540,
-          "y": 790
-        },
-        "config": {
-          "selector": "[role=\"option\"]:visible",
-          "state": "visible",
-          "timeoutMs": 10000,
-          "statusText": "Phone country: waiting for the open country menu"
-        }
-      },
-      {
-        "id": "n_phone_other_options_read",
-        "kind": "extractAll",
-        "position": {
-          "x": 560,
-          "y": 790
-        },
-        "config": {
-          "selector": "[role=\"option\"]:visible",
-          "into": "phoneCountryOptions",
-          "progress": false
-        }
-      },
-      {
-        "id": "n_phone_other_options_log",
-        "kind": "log",
-        "position": {
-          "x": 580,
-          "y": 790
-        },
-        "config": {
-          "message": "Phone country: requested {{smsRegion}}, selecting Other; visible options: {{phoneCountryOptions}}"
-        }
-      },
-      {
-        "id": "n_phone_other_selected",
-        "kind": "waitFor",
-        "position": {
-          "x": 620,
-          "y": 790
-        },
-        "config": {
-          "selector": "[aria-haspopup=\"listbox\"][aria-expanded=\"false\"]:visible:has-text(\"Other\")",
-          "state": "visible",
-          "timeoutMs": 10000,
-          "statusText": "Phone country: confirming Other is selected before renting a number"
         }
       },
       {
@@ -1487,7 +1420,7 @@
           "y": 807.4643666713766
         },
         "config": {
-          "url": "https://www.ticketmaster.com/**",
+          "url": "https://www.{{tmRegion.site}}/**",
           "timeoutMs": 30000,
           "statusText": "Waiting for Ticketmaster to finish signing in"
         }
@@ -1514,6 +1447,536 @@
         "config": {
           "level": "warn",
           "message": "Could not read the signed-in account ({{tmUser.error}}). The email and SMS codes were accepted, so the account is saved anyway; check it signs in."
+        }
+      },
+      {
+        "id": "n_region_pick",
+        "kind": "json.get",
+        "position": {
+          "x": 232,
+          "y": 420
+        },
+        "config": {
+          "data": {
+            "_": {
+              "code": "US",
+              "site": "ticketmaster.com",
+              "name": "United States",
+              "group": "North America",
+              "label": "Ticketmaster.com",
+              "countryRe": "[Uu][Ss][Aa]?"
+            },
+            "_US": {
+              "code": "US",
+              "site": "ticketmaster.com",
+              "name": "United States",
+              "group": "North America",
+              "label": "Ticketmaster.com",
+              "countryRe": "[Uu][Ss][Aa]?"
+            },
+            "_CA": {
+              "code": "CA",
+              "site": "ticketmaster.ca",
+              "name": "Canada",
+              "group": "North America",
+              "label": "Ticketmaster.ca",
+              "countryRe": "[Cc][Aa]"
+            },
+            "_MX": {
+              "code": "MX",
+              "site": "ticketmaster.com.mx",
+              "name": "Mexico",
+              "group": "North America",
+              "label": "Ticketmaster.com.mx",
+              "countryRe": "[Mm][Xx]"
+            },
+            "_GB": {
+              "code": "GB",
+              "site": "ticketmaster.co.uk",
+              "name": "United Kingdom",
+              "group": "Europe",
+              "label": "Ticketmaster.co.uk",
+              "countryRe": "[Gg][Bb]|[Uu][Kk]"
+            },
+            "_IE": {
+              "code": "IE",
+              "site": "ticketmaster.ie",
+              "name": "Ireland",
+              "group": "Europe",
+              "label": "Ticketmaster.ie",
+              "countryRe": "[Ii][Ee]"
+            },
+            "_FR": {
+              "code": "FR",
+              "site": "ticketmaster.fr",
+              "name": "France",
+              "group": "Europe",
+              "label": "Ticketmaster.fr",
+              "countryRe": "[Ff][Rr]"
+            },
+            "_DE": {
+              "code": "DE",
+              "site": "ticketmaster.de",
+              "name": "Germany",
+              "group": "Europe",
+              "label": "Ticketmaster.de",
+              "countryRe": "[Dd][Ee]"
+            },
+            "_NL": {
+              "code": "NL",
+              "site": "ticketmaster.nl",
+              "name": "Netherlands",
+              "group": "Europe",
+              "label": "Ticketmaster.nl",
+              "countryRe": "[Nn][Ll]"
+            },
+            "_BE": {
+              "code": "BE",
+              "site": "ticketmaster.be",
+              "name": "Belgium",
+              "group": "Europe",
+              "label": "Ticketmaster.be",
+              "countryRe": "[Bb][Ee]"
+            },
+            "_ES": {
+              "code": "ES",
+              "site": "ticketmaster.es",
+              "name": "Spain",
+              "group": "Europe",
+              "label": "Ticketmaster.es",
+              "countryRe": "[Ee][Ss]"
+            },
+            "_IT": {
+              "code": "IT",
+              "site": "ticketmaster.it",
+              "name": "Italy",
+              "group": "Europe",
+              "label": "Ticketmaster.it",
+              "countryRe": "[Ii][Tt]"
+            },
+            "_AT": {
+              "code": "AT",
+              "site": "ticketmaster.at",
+              "name": "Austria",
+              "group": "Europe",
+              "label": "Ticketmaster.at",
+              "countryRe": "[Aa][Tt]"
+            },
+            "_CH": {
+              "code": "CH",
+              "site": "ticketmaster.ch",
+              "name": "Switzerland",
+              "group": "Europe",
+              "label": "Ticketmaster.ch",
+              "countryRe": "[Cc][Hh]"
+            },
+            "_DK": {
+              "code": "DK",
+              "site": "ticketmaster.dk",
+              "name": "Denmark",
+              "group": "Europe",
+              "label": "Ticketmaster.dk",
+              "countryRe": "[Dd][Kk]"
+            },
+            "_NO": {
+              "code": "NO",
+              "site": "ticketmaster.no",
+              "name": "Norway",
+              "group": "Europe",
+              "label": "Ticketmaster.no",
+              "countryRe": "[Nn][Oo]"
+            },
+            "_SE": {
+              "code": "SE",
+              "site": "ticketmaster.se",
+              "name": "Sweden",
+              "group": "Europe",
+              "label": "Ticketmaster.se",
+              "countryRe": "[Ss][Ee]"
+            },
+            "_FI": {
+              "code": "FI",
+              "site": "ticketmaster.fi",
+              "name": "Finland",
+              "group": "Europe",
+              "label": "Ticketmaster.fi",
+              "countryRe": "[Ff][Ii]"
+            },
+            "_PL": {
+              "code": "PL",
+              "site": "ticketmaster.pl",
+              "name": "Poland",
+              "group": "Europe",
+              "label": "Ticketmaster.pl",
+              "countryRe": "[Pp][Ll]"
+            },
+            "_CZ": {
+              "code": "CZ",
+              "site": "ticketmaster.cz",
+              "name": "Czech Republic",
+              "group": "Europe",
+              "label": "Ticketmaster.cz",
+              "countryRe": "[Cc][Zz]"
+            },
+            "_AU": {
+              "code": "AU",
+              "site": "ticketmaster.com.au",
+              "name": "Australia",
+              "group": "Asia Pacific, Middle East & Africa",
+              "label": "Ticketmaster.com.au",
+              "countryRe": "[Aa][Uu]"
+            },
+            "_NZ": {
+              "code": "NZ",
+              "site": "ticketmaster.co.nz",
+              "name": "New Zealand",
+              "group": "Asia Pacific, Middle East & Africa",
+              "label": "Ticketmaster.co.nz",
+              "countryRe": "[Nn][Zz]"
+            },
+            "_AE": {
+              "code": "AE",
+              "site": "ticketmaster.ae",
+              "name": "United Arab Emirates",
+              "group": "Asia Pacific, Middle East & Africa",
+              "label": "Ticketmaster.ae",
+              "countryRe": "[Aa][Ee]"
+            },
+            "_ZA": {
+              "code": "ZA",
+              "site": "ticketmaster.co.za",
+              "name": "South Africa",
+              "group": "Asia Pacific, Middle East & Africa",
+              "label": "Ticketmaster.co.za",
+              "countryRe": "[Zz][Aa]"
+            }
+          },
+          "path": "_{{inputs.region}}",
+          "into": "tmRegion"
+        }
+      },
+      {
+        "id": "n_region_branch",
+        "kind": "branch",
+        "position": {
+          "x": 232,
+          "y": 500
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{tmRegion.site}}"
+        }
+      },
+      {
+        "id": "n_region_fail",
+        "kind": "fail",
+        "position": {
+          "x": 60,
+          "y": 560
+        },
+        "config": {
+          "message": "Unsupported Ticketmaster region '{{inputs.region}}'. Choose a region on the Process tab."
+        }
+      },
+      {
+        "id": "n_region_log",
+        "kind": "log",
+        "position": {
+          "x": 232,
+          "y": 580
+        },
+        "config": {
+          "level": "info",
+          "message": "Ticketmaster region: {{tmRegion.name}} ({{tmRegion.site}})"
+        }
+      },
+      {
+        "id": "n_region_addr_branch",
+        "kind": "branch",
+        "position": {
+          "x": 232,
+          "y": 660
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{profile.addresses.0.country}}",
+          "right": "^(?:(?![A-Za-z]{2}$).*|{{tmRegion.countryRe}})$"
+        }
+      },
+      {
+        "id": "n_region_addr_warn",
+        "kind": "log",
+        "position": {
+          "x": 60,
+          "y": 720
+        },
+        "config": {
+          "level": "warn",
+          "message": "The address country is '{{profile.addresses.0.country}}' but this run signs up on {{tmRegion.site}} ({{tmRegion.name}}). Ticketmaster may reject the postal code; use {{tmRegion.name}} addresses for this region."
+        }
+      },
+      {
+        "id": "n_phone_menu_check",
+        "kind": "elementExists",
+        "position": {
+          "x": 400,
+          "y": 620
+        },
+        "config": {
+          "selector": "[aria-haspopup=\"listbox\"]:visible",
+          "timeoutMs": 15000,
+          "into": "hasPhoneCountryMenu",
+          "statusText": "Phone country: looking for the country menu"
+        }
+      },
+      {
+        "id": "n_phone_plan",
+        "kind": "evaluate",
+        "position": {
+          "x": 400,
+          "y": 680
+        },
+        "config": {
+          "into": "phonePlan",
+          "script": "const code = \"{{smsRegion}}\".trim().toUpperCase() || \"US\";\nconst iso = code === \"UK\" ? \"GB\" : code;\nconst norm = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim().toLowerCase();\nconst names = [];\nfor (const lang of [document.documentElement.lang, navigator.language, \"en\"]) {\n  if (!lang) continue;\n  try { const n = new Intl.DisplayNames([lang], { type: \"region\" }).of(iso); if (n && n !== iso && !names.includes(n)) names.push(n); } catch (e) {}\n}\nif (!names.length) names.push(iso);\nconst toggle = Array.from(document.querySelectorAll('[aria-haspopup=\"listbox\"]')).find((el) => el.getClientRects().length > 0);\nconst current = toggle ? norm(toggle.textContent) : \"\";\n// No menu: nothing to choose, keep whatever the form uses.\nconst keep = !toggle || names.some((n) => current.indexOf(norm(n)) === 0);\nreturn { code, names, name: names[names.length - 1], current, keep };"
+        }
+      },
+      {
+        "id": "n_phone_keep_branch",
+        "kind": "branch",
+        "position": {
+          "x": 400,
+          "y": 740
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{phonePlan.keep}}"
+        }
+      },
+      {
+        "id": "n_phone_open",
+        "kind": "click",
+        "position": {
+          "x": 560,
+          "y": 740
+        },
+        "config": {
+          "delayMs": 0,
+          "force": false,
+          "timeoutMs": 15000,
+          "selector": "[aria-haspopup=\"listbox\"]",
+          "statusText": "Phone country: opening the country menu"
+        }
+      },
+      {
+        "id": "n_phone_options_wait",
+        "kind": "waitFor",
+        "position": {
+          "x": 560,
+          "y": 800
+        },
+        "config": {
+          "selector": "[role=\"option\"]:visible",
+          "state": "visible",
+          "timeoutMs": 10000,
+          "statusText": "Phone country: waiting for the open country menu"
+        }
+      },
+      {
+        "id": "n_phone_options_read",
+        "kind": "extractAll",
+        "position": {
+          "x": 560,
+          "y": 860
+        },
+        "config": {
+          "selector": "[role=\"option\"]:visible",
+          "into": "phoneCountryOptions",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_phone_pick_plan",
+        "kind": "evaluate",
+        "position": {
+          "x": 560,
+          "y": 920
+        },
+        "config": {
+          "into": "phonePick",
+          "script": "const names = {{phonePlan.names}};\nconst norm = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim().toLowerCase();\nconst rows = Array.from(document.querySelectorAll('[role=\"option\"]'))\n  .filter((el) => el.getClientRects().length > 0)\n  .map((el) => (el.textContent || \"\").replace(/\\s+/g, \" \").trim());\nlet index = rows.findIndex((text) => names.some((n) => norm(text).indexOf(norm(n)) === 0));\nif (index >= 0) {\n  const name = names.find((n) => norm(rows[index]).indexOf(norm(n)) === 0);\n  return { index, text: rows[index], confirm: rows[index].slice(0, name.length) };\n}\nindex = rows.findIndex((text) => /\\+\\s*$/.test(text) && !/\\d/.test(text));\nif (index < 0) return { index: -1, text: \"\", confirm: \"\" };\nreturn { index, text: rows[index], confirm: rows[index].replace(/\\s*\\+\\s*$/, \"\") };"
+        }
+      },
+      {
+        "id": "n_phone_options_log",
+        "kind": "log",
+        "position": {
+          "x": 560,
+          "y": 980
+        },
+        "config": {
+          "message": "Phone country: requested {{smsRegion}} ({{phonePlan.name}}) on {{tmRegion.site}}, selecting '{{phonePick.text}}'; visible options: {{phoneCountryOptions}}"
+        }
+      },
+      {
+        "id": "n_phone_pick_branch",
+        "kind": "branch",
+        "position": {
+          "x": 560,
+          "y": 1010
+        },
+        "config": {
+          "op": ">=",
+          "left": "{{phonePick.index}}",
+          "right": 0
+        }
+      },
+      {
+        "id": "n_phone_pick_fail",
+        "kind": "fail",
+        "position": {
+          "x": 760,
+          "y": 1010
+        },
+        "config": {
+          "message": "Phone country: the menu offers neither {{phonePlan.name}} nor a catch-all option on {{tmRegion.site}}. Visible options: {{phoneCountryOptions}}. Choose a phone country this site lists on the SMS tab."
+        }
+      },
+      {
+        "id": "n_phone_pick",
+        "kind": "click",
+        "position": {
+          "x": 560,
+          "y": 1040
+        },
+        "config": {
+          "delayMs": 0,
+          "force": false,
+          "timeoutMs": 15000,
+          "selector": "[role=\"option\"]:visible >> nth={{phonePick.index}}",
+          "statusText": "Phone country: selecting {{phonePick.text}}"
+        }
+      },
+      {
+        "id": "n_phone_selected",
+        "kind": "waitFor",
+        "position": {
+          "x": 560,
+          "y": 1100
+        },
+        "config": {
+          "selector": "[aria-haspopup=\"listbox\"][aria-expanded=\"false\"]:visible:has-text(\"{{phonePick.confirm}}\")",
+          "state": "visible",
+          "timeoutMs": 10000,
+          "statusText": "Phone country: confirming {{phonePick.confirm}} is selected before renting a number"
+        }
+      },
+      {
+        "id": "n_terms_found",
+        "kind": "branch",
+        "position": {
+          "x": 1131.4145276357262,
+          "y": 516.8024555469067
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{termsBox.found}}"
+        }
+      },
+      {
+        "id": "n_terms_click",
+        "kind": "mouse.click",
+        "position": {
+          "x": 1311.4145276357262,
+          "y": 516.8024555469067
+        },
+        "config": {
+          "x": "{{termsBox.x}}",
+          "y": "{{termsBox.y}}",
+          "statusText": "Signup form: ticking the Terms box"
+        }
+      },
+      {
+        "id": "n_terms_check",
+        "kind": "evaluate",
+        "position": {
+          "x": 1311.4145276357262,
+          "y": 626.8024555469067
+        },
+        "config": {
+          "into": "termsTicked",
+          "script": "const root = document.getElementById(\"privacyPolicyCheckbox-checkbox\") || document.querySelector('[id^=\"privacyPolicyCheckbox\"]');\nconst control = root && root.querySelector('input[type=\"checkbox\"], [role=\"checkbox\"]');\nconst ticked = () => !!control && (control.checked === true || control.getAttribute(\"aria-checked\") === \"true\");\nfor (let i = 0; i < 15 && !ticked(); i++) await new Promise((r) => setTimeout(r, 100));\nreturn ticked();"
+        }
+      },
+      {
+        "id": "n_terms_ok",
+        "kind": "branch",
+        "position": {
+          "x": 1311.4145276357262,
+          "y": 736.8024555469067
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{termsTicked}}"
+        }
+      },
+      {
+        "id": "n_terms_force",
+        "kind": "evaluate",
+        "position": {
+          "x": 1131.4145276357262,
+          "y": 736.8024555469067
+        },
+        "config": {
+          "into": "termsTicked",
+          "script": "const root = document.getElementById(\"privacyPolicyCheckbox-checkbox\") || document.querySelector('[id^=\"privacyPolicyCheckbox\"]');\nconst control = root && root.querySelector('input[type=\"checkbox\"], [role=\"checkbox\"]');\nconst ticked = () => !!control && (control.checked === true || control.getAttribute(\"aria-checked\") === \"true\");\nif (!ticked() && control) control.click();\nfor (let i = 0; i < 15 && !ticked(); i++) await new Promise((r) => setTimeout(r, 100));\nreturn ticked();"
+        }
+      },
+      {
+        "id": "n_terms_force_log",
+        "kind": "log",
+        "position": {
+          "x": 1131.4145276357262,
+          "y": 626.8024555469067
+        },
+        "config": {
+          "level": "warn",
+          "message": "Terms box: {{termsBox.why}}; ticking the checkbox directly"
+        }
+      },
+      {
+        "id": "n_terms_already",
+        "kind": "branch",
+        "position": {
+          "x": 951.4145276357262,
+          "y": 626.8024555469067
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{termsBox.ticked}}"
+        }
+      },
+      {
+        "id": "n_terms_forced",
+        "kind": "branch",
+        "position": {
+          "x": 1131.4145276357262,
+          "y": 846.8024555469067
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{termsTicked}}"
+        }
+      },
+      {
+        "id": "n_terms_fail",
+        "kind": "fail",
+        "position": {
+          "x": 1131.4145276357262,
+          "y": 956.8024555469067
+        },
+        "config": {
+          "message": "Signup form: the Terms/Privacy checkbox could not be ticked, so Next stays disabled. Ticketmaster may have changed the signup form."
         }
       }
     ],
@@ -1645,12 +2108,6 @@
         "to": "n_v4hxs2nq"
       },
       {
-        "id": "e_cgjbd2d7",
-        "from": "n_v4hxs2nq",
-        "fromPort": "next",
-        "to": "n_c0qokk55"
-      },
-      {
         "id": "e_ufbcjohn",
         "from": "n_c0qokk55",
         "fromPort": "next",
@@ -1751,108 +2208,6 @@
         "from": "n_o5xqn2dg",
         "fromPort": "next",
         "to": "n_1m6xjm70"
-      },
-      {
-        "id": "e_cmiykjxg",
-        "from": "n_1m6xjm70",
-        "fromPort": "next",
-        "to": "n_phone_cc_us_ca"
-      },
-      {
-        "id": "e_pc_us_ca",
-        "from": "n_phone_cc_us_ca",
-        "fromPort": "true",
-        "to": "n_phone_cc_ca_branch"
-      },
-      {
-        "id": "e_pc_other",
-        "from": "n_phone_cc_us_ca",
-        "fromPort": "false",
-        "to": "n_phone_other_open"
-      },
-      {
-        "id": "e_phone_cc_ca",
-        "from": "n_phone_cc_ca_branch",
-        "fromPort": "true",
-        "to": "n_phone_cc_open"
-      },
-      {
-        "id": "e_phone_cc_us",
-        "from": "n_phone_cc_ca_branch",
-        "fromPort": "false",
-        "to": "n_t44xz7he"
-      },
-      {
-        "id": "e_pc_other_open",
-        "from": "n_phone_other_open",
-        "fromPort": "next",
-        "to": "n_phone_other_options_wait"
-      },
-      {
-        "id": "e_pc_other_options_wait",
-        "from": "n_phone_other_options_wait",
-        "fromPort": "next",
-        "to": "n_phone_other_options_read"
-      },
-      {
-        "id": "e_pc_other_options_read",
-        "from": "n_phone_other_options_read",
-        "fromPort": "next",
-        "to": "n_phone_other_options_log"
-      },
-      {
-        "id": "e_pc_other_options_log",
-        "from": "n_phone_other_options_log",
-        "fromPort": "next",
-        "to": "n_phone_other_pick"
-      },
-      {
-        "id": "e_pc_other_pick",
-        "from": "n_phone_other_pick",
-        "fromPort": "next",
-        "to": "n_phone_other_selected"
-      },
-      {
-        "id": "e_pc_other_selected",
-        "from": "n_phone_other_selected",
-        "fromPort": "next",
-        "to": "n_t44xz7he"
-      },
-      {
-        "id": "e_phone_cc_open_next",
-        "from": "n_phone_cc_open",
-        "fromPort": "next",
-        "to": "n_phone_ca_options_wait"
-      },
-      {
-        "id": "e_phone_ca_options_wait",
-        "from": "n_phone_ca_options_wait",
-        "fromPort": "next",
-        "to": "n_phone_ca_options_read"
-      },
-      {
-        "id": "e_phone_ca_options_read",
-        "from": "n_phone_ca_options_read",
-        "fromPort": "next",
-        "to": "n_phone_ca_options_log"
-      },
-      {
-        "id": "e_phone_ca_options_log",
-        "from": "n_phone_ca_options_log",
-        "fromPort": "next",
-        "to": "n_phone_cc_pick"
-      },
-      {
-        "id": "e_phone_cc_pick_next",
-        "from": "n_phone_cc_pick",
-        "fromPort": "next",
-        "to": "n_phone_ca_selected"
-      },
-      {
-        "id": "e_phone_ca_selected",
-        "from": "n_phone_ca_selected",
-        "fromPort": "next",
-        "to": "n_t44xz7he"
       },
       {
         "id": "e_4mr95niz",
@@ -2077,12 +2432,6 @@
         "to": "n_sms_evidence"
       },
       {
-        "id": "e_up1",
-        "from": "n_1",
-        "fromPort": "next",
-        "to": "n_pre_tc"
-      },
-      {
         "id": "e_up2",
         "from": "n_pre_tc",
         "fromPort": "loop",
@@ -2219,13 +2568,223 @@
         "from": "n_unconf_log",
         "fromPort": "next",
         "to": "n_gpectape"
+      },
+      {
+        "id": "e_n_1_next",
+        "from": "n_1",
+        "fromPort": "next",
+        "to": "n_region_pick"
+      },
+      {
+        "id": "e_n_region_pick_next",
+        "from": "n_region_pick",
+        "fromPort": "next",
+        "to": "n_region_branch"
+      },
+      {
+        "id": "e_n_region_branch_false",
+        "from": "n_region_branch",
+        "fromPort": "false",
+        "to": "n_region_fail"
+      },
+      {
+        "id": "e_n_region_branch_true",
+        "from": "n_region_branch",
+        "fromPort": "true",
+        "to": "n_region_log"
+      },
+      {
+        "id": "e_n_region_log_next",
+        "from": "n_region_log",
+        "fromPort": "next",
+        "to": "n_region_addr_branch"
+      },
+      {
+        "id": "e_n_region_addr_branch_false",
+        "from": "n_region_addr_branch",
+        "fromPort": "false",
+        "to": "n_region_addr_warn"
+      },
+      {
+        "id": "e_n_region_addr_branch_true",
+        "from": "n_region_addr_branch",
+        "fromPort": "true",
+        "to": "n_pre_tc"
+      },
+      {
+        "id": "e_n_region_addr_warn_next",
+        "from": "n_region_addr_warn",
+        "fromPort": "next",
+        "to": "n_pre_tc"
+      },
+      {
+        "id": "e_n_1m6xjm70_next",
+        "from": "n_1m6xjm70",
+        "fromPort": "next",
+        "to": "n_phone_menu_check"
+      },
+      {
+        "id": "e_n_phone_menu_check_next",
+        "from": "n_phone_menu_check",
+        "fromPort": "next",
+        "to": "n_phone_plan"
+      },
+      {
+        "id": "e_n_phone_plan_next",
+        "from": "n_phone_plan",
+        "fromPort": "next",
+        "to": "n_phone_keep_branch"
+      },
+      {
+        "id": "e_n_phone_keep_branch_true",
+        "from": "n_phone_keep_branch",
+        "fromPort": "true",
+        "to": "n_t44xz7he"
+      },
+      {
+        "id": "e_n_phone_keep_branch_false",
+        "from": "n_phone_keep_branch",
+        "fromPort": "false",
+        "to": "n_phone_open"
+      },
+      {
+        "id": "e_n_phone_open_next",
+        "from": "n_phone_open",
+        "fromPort": "next",
+        "to": "n_phone_options_wait"
+      },
+      {
+        "id": "e_n_phone_options_wait_next",
+        "from": "n_phone_options_wait",
+        "fromPort": "next",
+        "to": "n_phone_options_read"
+      },
+      {
+        "id": "e_n_phone_options_read_next",
+        "from": "n_phone_options_read",
+        "fromPort": "next",
+        "to": "n_phone_pick_plan"
+      },
+      {
+        "id": "e_n_phone_pick_plan_next",
+        "from": "n_phone_pick_plan",
+        "fromPort": "next",
+        "to": "n_phone_options_log"
+      },
+      {
+        "id": "e_n_phone_options_log_next",
+        "from": "n_phone_options_log",
+        "fromPort": "next",
+        "to": "n_phone_pick_branch"
+      },
+      {
+        "id": "e_n_phone_pick_branch_true",
+        "from": "n_phone_pick_branch",
+        "fromPort": "true",
+        "to": "n_phone_pick"
+      },
+      {
+        "id": "e_n_phone_pick_branch_false",
+        "from": "n_phone_pick_branch",
+        "fromPort": "false",
+        "to": "n_phone_pick_fail"
+      },
+      {
+        "id": "e_n_phone_pick_next",
+        "from": "n_phone_pick",
+        "fromPort": "next",
+        "to": "n_phone_selected"
+      },
+      {
+        "id": "e_n_phone_selected_next",
+        "from": "n_phone_selected",
+        "fromPort": "next",
+        "to": "n_t44xz7he"
+      },
+      {
+        "id": "e_n_v4hxs2nq_next",
+        "from": "n_v4hxs2nq",
+        "fromPort": "next",
+        "to": "n_terms_found"
+      },
+      {
+        "id": "e_n_terms_found_true",
+        "from": "n_terms_found",
+        "fromPort": "true",
+        "to": "n_terms_click"
+      },
+      {
+        "id": "e_n_terms_found_false",
+        "from": "n_terms_found",
+        "fromPort": "false",
+        "to": "n_terms_already"
+      },
+      {
+        "id": "e_n_terms_already_true",
+        "from": "n_terms_already",
+        "fromPort": "true",
+        "to": "n_c0qokk55"
+      },
+      {
+        "id": "e_n_terms_already_false",
+        "from": "n_terms_already",
+        "fromPort": "false",
+        "to": "n_terms_force_log"
+      },
+      {
+        "id": "e_n_terms_click_next",
+        "from": "n_terms_click",
+        "fromPort": "next",
+        "to": "n_terms_check"
+      },
+      {
+        "id": "e_n_terms_check_next",
+        "from": "n_terms_check",
+        "fromPort": "next",
+        "to": "n_terms_ok"
+      },
+      {
+        "id": "e_n_terms_ok_true",
+        "from": "n_terms_ok",
+        "fromPort": "true",
+        "to": "n_c0qokk55"
+      },
+      {
+        "id": "e_n_terms_ok_false",
+        "from": "n_terms_ok",
+        "fromPort": "false",
+        "to": "n_terms_force_log"
+      },
+      {
+        "id": "e_n_terms_force_log_next",
+        "from": "n_terms_force_log",
+        "fromPort": "next",
+        "to": "n_terms_force"
+      },
+      {
+        "id": "e_n_terms_force_next",
+        "from": "n_terms_force",
+        "fromPort": "next",
+        "to": "n_terms_forced"
+      },
+      {
+        "id": "e_n_terms_forced_true",
+        "from": "n_terms_forced",
+        "fromPort": "true",
+        "to": "n_c0qokk55"
+      },
+      {
+        "id": "e_n_terms_forced_false",
+        "from": "n_terms_forced",
+        "fromPort": "false",
+        "to": "n_terms_fail"
       }
     ],
     "start": "n_1",
     "author": {
       "name": "Sete_",
       "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
-      "signature": "3o6UCu6yIAjjft+X2GEMf2098Brvn6VAmR5XgDMLY3bgZARE/13qSmH0QaC0M6QmZYSWy3QXgrbo3YwMVAzmDg=="
+      "signature": "FvWx0nxylw071Ep2VesxJPqqQboW4sYg7i+OIWqx7qwwsw8ukg2B+uxgh3YEJUoq6GV7TYF4mXRhsYwTwVMTDA=="
     }
   }
 }

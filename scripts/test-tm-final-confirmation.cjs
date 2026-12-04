@@ -13,6 +13,8 @@ require(path.join(dist,'graph-nodes-core.js'));
 let saves;
 registerNode({kind:'accounts.save', execute:async ({config,resolve})=>{saves.push(resolve(config));return {};}});
 const graph = JSON.parse(fs.readFileSync(path.join(__dirname,'../tasks/tm.arcana-task.json'),'utf8')).graph;
+// This subgraph starts after the run resolved its region (default United States).
+const US_REGION = graph.nodes.find(node => node.id === 'n_region_pick').config.data._US;
 graph.start='n_oxam0g94';
 const ids=new Set(['n_oxam0g94','n_xqa6szaz','n_3p7ytqzv','n_gpectape','n_dw22rs3k','n_unconf_branch','n_unconf_log']);
 graph.nodes=graph.nodes.filter(node=>ids.has(node.id));
@@ -34,7 +36,7 @@ const jwt=claims=>`e30.${Buffer.from(JSON.stringify(claims)).toString('base64url
       await page.goto('https://www.ticketmaster.com/');
       saves=[];
       const logs=[];
-      const task={page,context,profile:{id:'fixture',persona:{identity:{email:'confirmed@example.test',password:'fixture-password'},addresses:[]}},inputs:{},vars:new Map(),log(level,text){logs.push({level,text});},signal:new AbortController().signal};
+      const task={page,context,profile:{id:'fixture',persona:{identity:{email:'confirmed@example.test',password:'fixture-password'},addresses:[]}},inputs:{},vars:new Map([['tmRegion',US_REGION]]),log(level,text){logs.push({level,text});},signal:new AbortController().signal};
       if(ok){await runGraph(graph,task);assert.equal(saves.length,1);assert.equal(saves[0].status,'verified');assert.equal(saves[0].session,true);
         assert.equal(logs.some(l=>l.level==='warn'&&/Could not read the signed-in account/.test(l.text)),ok==='warn');}
       else {await assert.rejects(runGraph(graph,task),/did not confirm the account/);assert.equal(saves.length,0);}

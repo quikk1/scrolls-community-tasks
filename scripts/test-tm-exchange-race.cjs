@@ -15,6 +15,8 @@ require(path.join(dist,'graph-nodes-core.js'));
 let saves;
 registerNode({kind:'accounts.save', execute:async ({config,resolve})=>{saves.push(resolve(config));return {};}});
 const graph = JSON.parse(fs.readFileSync(path.join(__dirname,'../tasks/tm.arcana-task.json'),'utf8')).graph;
+// This subgraph starts after the run resolved its region (default United States).
+const US_REGION = graph.nodes.find(node => node.id === 'n_region_pick').config.data._US;
 graph.start='n_p39zycof';
 const ids=new Set(['n_p39zycof','n_pk_tc','n_n5bxd4po','n_home_tc','n_home_wait','n_glvj5zbl','n_oxam0g94','n_xqa6szaz','n_3p7ytqzv','n_gpectape','n_saved_log','n_dw22rs3k','n_unconf_branch','n_unconf_log']);
 graph.nodes=graph.nodes.filter(node=>ids.has(node.id));
@@ -36,9 +38,9 @@ document.querySelector('button').onclick=()=>{document.body.innerHTML='<button>N
     await page.goto('https://auth.ticketmaster.com/');
     saves=[];
     const logs=[];
-    const task={page,context,profile:{id:'fixture',persona:{identity:{email:'confirmed@example.test',password:'fixture-password'},addresses:[]}},inputs:{},vars:new Map(),log(level,text){logs.push({level,text});},signal:new AbortController().signal};
+    const task={page,context,profile:{id:'fixture',persona:{identity:{email:'confirmed@example.test',password:'fixture-password'},addresses:[]}},inputs:{},vars:new Map([['tmRegion',US_REGION]]),log(level,text){logs.push({level,text});},signal:new AbortController().signal};
     await runGraph(graph,task);
-    assert.equal(saves.length,1);assert.equal(saves[0].status,'verified');
+    assert.equal(saves.length,1);assert.equal(saves[0].status,'verified');assert.equal(saves[0].site,'ticketmaster.com');
     assert.ok(logs.some(l=>/signed-in account: confirmed@example\.test/.test(l.text)),'account read from the exchanged id-token');
     assert.ok(!logs.some(l=>l.level==='warn'),'no unconfirmed-save warning: '+JSON.stringify(logs.filter(l=>l.level==='warn')));
     console.log('PASS waits for the identity exchange redirect before confirming the account');
