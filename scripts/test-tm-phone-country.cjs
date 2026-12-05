@@ -17,7 +17,7 @@ let rentals = 0;
 registerNode({ kind: 'sms.rent', execute: async () => { rentals++; return {}; } });
 const graph = structuredClone(original);
 graph.start = 'n_phone_menu_check';
-graph.nodes = graph.nodes.filter(node => node.id.startsWith('n_phone_') || node.id === 'n_t44xz7he');
+graph.nodes = graph.nodes.filter(node => node.id.startsWith('n_phone_') || ['n_sms_numbers', 'n_t44xz7he'].includes(node.id));
 const ids = new Set(graph.nodes.map(node => node.id));
 graph.edges = graph.edges.filter(edge => ids.has(edge.from) && ids.has(edge.to) && edge.from !== 'n_t44xz7he');
 for (const node of graph.nodes) if (node.config.timeoutMs) node.config.timeoutMs = 500;

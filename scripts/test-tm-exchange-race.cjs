@@ -17,8 +17,8 @@ registerNode({kind:'accounts.save', execute:async ({config,resolve})=>{saves.pus
 const graph = JSON.parse(fs.readFileSync(path.join(__dirname,'../tasks/tm.arcana-task.json'),'utf8')).graph;
 // This subgraph starts after the run resolved its region (default United States).
 const US_REGION = graph.nodes.find(node => node.id === 'n_region_pick').config.data._US;
-graph.start='n_p39zycof';
-const ids=new Set(['n_p39zycof','n_pk_tc','n_n5bxd4po','n_home_tc','n_home_wait','n_glvj5zbl','n_oxam0g94','n_xqa6szaz','n_3p7ytqzv','n_gpectape','n_saved_log','n_dw22rs3k','n_unconf_branch','n_unconf_log']);
+graph.start='n_post_init';
+const ids=new Set(['n_post_init','n_post_last0','n_post_tc','n_post_reset','n_post_find','n_post_end','n_post_room','n_post_giveup','n_post_count','n_post_kind','n_post_click','n_post_mark','n_post_log','n_post_settle','n_post_wait','n_home_tc','n_home_wait','n_glvj5zbl','n_oxam0g94','n_xqa6szaz','n_3p7ytqzv','n_gpectape','n_saved_log','n_dw22rs3k','n_unconf_branch','n_unconf_log']);
 graph.nodes=graph.nodes.filter(node=>ids.has(node.id));
 graph.edges=graph.edges.filter(edge=>ids.has(edge.from)&&ids.has(edge.to));
 const jwt=`e30.${Buffer.from(JSON.stringify({email:'confirmed@example.test',email_verified_at:1,phone_number_verified_at:1})).toString('base64url')}.fixture`;

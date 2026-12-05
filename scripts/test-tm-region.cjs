@@ -98,10 +98,11 @@ console.log('PASS run schema region select');
     // Passkey prompt in other languages: dismissed, unrelated buttons untouched.
     {
       const sub = structuredClone(graph);
-      sub.start = 'n_pk_tc';
-      sub.nodes = sub.nodes.filter(n => ['n_pk_tc', 'n_n5bxd4po'].includes(n.id));
-      sub.edges = sub.edges.filter(e => ['n_pk_tc', 'n_n5bxd4po'].includes(e.from) && ['n_pk_tc', 'n_n5bxd4po'].includes(e.to));
-      sub.nodes.find(n => n.id === 'n_n5bxd4po').config.timeoutMs = 1500;
+      sub.start = 'n_post_init';
+      sub.nodes = sub.nodes.filter(n => n.id.startsWith('n_post_'));
+      sub.edges = sub.edges.filter(e => e.from.startsWith('n_post_') && e.to.startsWith('n_post_'));
+      const find = sub.nodes.find(n => n.id === 'n_post_find').config;
+      find.script = find.script.replace('Date.now() + 30000', 'Date.now() + 1500');
       const context = await browser.newContext();
       const page = await context.newPage();
       for (const [label, other] of [['Nicht jetzt', 'Weiter'], ['Pas maintenant', 'Continuer'], ['Not Right Now', 'Create passkey'], ['Ahora no', 'Crear clave']]) {

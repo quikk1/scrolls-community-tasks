@@ -20,25 +20,35 @@ registerNode({ kind: 'sms.waitForCode', execute: async () => {
 } });
 registerNode({ kind: 'sms.cancel', execute: async () => { state.cancelled++; return {}; } });
 registerNode({ kind: 'sms.finish', execute: async () => { state.finished++; return {}; } });
-const ids = new Set(['n_smswrap', 'n_sms_otp_ready', 'n_sms_wait_tc', 'n_npssvess', 'n_sms_resend_branch', 'n_sms_resend_log', 'n_sms_resend', 'n_sms_wait_retry', 'n_sms_wait_error', 'n_7gln5co0', 'n_smscancel', 'n_sms_evidence', 'n_smsfailcatch', 'n_smsfinish']);
+registerNode({ kind: 'accounts.save', execute: async ({ config, resolve }) => { state.saves.push(resolve(config)); return {}; } });
+const ids = new Set(['n_smswrap', 'n_sms_otp_ready', 'n_sms_wait_tc', 'n_npssvess', 'n_sms_resend_branch', 'n_sms_resend_log', 'n_sms_resend', 'n_sms_wait_retry', 'n_sms_wait_error', 'n_7gln5co0', 'n_smscancel', 'n_sms_evidence', 'n_smsfailcatch', 'n_smsfinish', 'n_sms_ok', 'n_sms_after', 'n_sms_retry_kind', 'n_sms_retry_room', 'n_sms_retry_log', 'n_sms_keep', 'n_sms_keep_log']);
 const graph = structuredClone(original);
 graph.start = 'n_smswrap';
 graph.nodes = graph.nodes.filter(node => ids.has(node.id));
 graph.nodes.find(node=>node.id==='n_7gln5co0').kind = 'noop';
 graph.edges = graph.edges.filter(edge=>ids.has(edge.from) && ids.has(edge.to));
-graph.edges.push({ id:'fixture_body', from:'n_smswrap', fromPort:'loop', to:'n_sms_otp_ready' }, { id:'fixture_done', from:'n_7gln5co0', fromPort:'next', to:'n_smswrap' });
+graph.edges.push({ id:'fixture_body', from:'n_smswrap', fromPort:'loop', to:'n_sms_otp_ready' }, { id:'fixture_done', from:'n_7gln5co0', fromPort:'next', to:'n_sms_ok' });
 (async () => {
   for (const mode of ['first-success', 'resend-success', 'two-timeouts', 'provider-error', 'resend-unavailable', 'abort']) {
-    state = { mode, waits:0, resends:0, cancelled:0, finished:0, controller:new AbortController() };
+    state = { mode, waits:0, resends:0, cancelled:0, finished:0, saves:[], controller:new AbortController() };
     const page = { waitForSelector:async () => ({ boundingBox:async()=>null }), locator:() => ({ allTextContents:async () => ['', 'fixture phone rejected'] }), click:async () => { state.resends++; if(mode==='resend-unavailable') throw Error('resend control unavailable'); } };
-    const context = { page, profile:{id:'fixture'}, inputs:{}, vars:new Map([['phoneRent',{provider:'fixture',activationId:'fixture'}]]), log(){}, signal:state.controller.signal };
+    const context = { page, profile:{id:'fixture',persona:{identity:{email:'fixture@example.test',password:'fixture-password'}}}, inputs:{}, vars:new Map([['phoneRent',{provider:'fixture',activationId:'fixture'}],['tmRegion',{site:'ticketmaster.com',name:'United States'}],['phoneNumbersTried',1]]), log(){}, signal:state.controller.signal };
     if (['first-success','resend-success'].includes(mode)) {
       await runGraph(graph,context);
       assert.equal(context.vars.get('smsCode'),'fixture-code');
       assert.equal(state.finished,1);
       assert.equal(state.cancelled,0);
+      assert.equal(state.saves.length,0,'a verified phone saves nothing here');
     } else {
-      await assert.rejects(runGraph(graph,context), mode==='abort' ? /aborted/ : /showed: .*fixture phone rejected.*Cause:.*(timeout|SMS key rejected|resend control unavailable)/);
+      await assert.rejects(runGraph(graph,context), mode==='abort' ? /aborted/ : /saved as unverified. Ticketmaster showed: .*fixture phone rejected.*Cause:.*(timeout|SMS key rejected|resend control unavailable)/);
+      if (mode !== 'abort') {
+        assert.equal(state.saves.length,1,'the account is kept');
+        assert.equal(state.saves[0].status,'unverified');
+        assert.equal(state.saves[0].email,'fixture@example.test');
+        assert.equal(state.saves[0].password,'fixture-password');
+        assert.equal(state.saves[0].site,'ticketmaster.com');
+        assert.match(state.saves[0].notes,/phone NOT verified after 1 number/);
+      } else assert.equal(state.saves.length,0,'a cancelled run saves nothing');
       assert.equal(state.cancelled,mode==='abort'?0:1);
       assert.equal(state.finished,0);
     }

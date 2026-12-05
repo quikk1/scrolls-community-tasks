@@ -1,6 +1,6 @@
 {
   "format": "arcana-task/v1",
-  "exportedAt": "2026-12-04T00:15:05.052Z",
+  "exportedAt": "2026-12-05T14:19:16.639Z",
   "graph": {
     "schemaVersion": 1,
     "metadata": {
@@ -22,7 +22,7 @@
       "imap",
       "sms"
     ],
-    "version": "0.4.0",
+    "version": "0.4.1",
     "variables": [],
     "runSchema": {
       "schemaVersion": 1,
@@ -83,7 +83,7 @@
           "type": "section",
           "id": "about",
           "label": "One account per address and email",
-          "hint": "Creates and verifies one Ticketmaster account per run on the region chosen below, then saves it to the Database. Pair addresses on Identity with emails on Email; Run limit on the Email tab caps how many emails this batch takes, and Order shuffles them first. The SMS tab picks the number provider, its service and country, and the price cap."
+          "hint": "Creates and verifies one Ticketmaster account per run on the region chosen below, then saves it to the Database. Pair addresses on Identity with emails on Email; Run limit on the Email tab caps how many emails this batch takes, and Order shuffles them first. The SMS tab picks the number provider, its service and country, and the price cap. If the phone cannot be verified (Ticketmaster refuses up to 3 rented numbers, or no code arrives), the account is still saved to the Database as unverified, with its session."
         },
         {
           "id": "region",
@@ -644,48 +644,6 @@
         }
       },
       {
-        "id": "n_p39zycof",
-        "kind": "click",
-        "position": {
-          "x": 221.80199814012292,
-          "y": 697.1693894617226
-        },
-        "config": {
-          "delayMs": 0,
-          "force": false,
-          "timeoutMs": 120000,
-          "selector": "[data-bdd=\"next-button\"]",
-          "statusText": "Continuing past the verification screen"
-        }
-      },
-      {
-        "id": "n_n5bxd4po",
-        "kind": "click",
-        "position": {
-          "x": 414.8019981401229,
-          "y": 696.1693894617226
-        },
-        "config": {
-          "delayMs": 0,
-          "force": false,
-          "timeoutMs": 120000,
-          "selector": "button:text-matches(\"^(Not Right Now|Not Now|Maybe Later|Skip|Pas maintenant|Plus tard|Ignorer|Nicht jetzt|Jetzt nicht|Später|Überspringen|Niet nu|Later|Overslaan|Ahora no|Ahora mismo no|Más tarde|Omitir|Non ora|Non adesso|Più tardi|Salta|Ikke nu|Ikke nå|Senere|Spring over|Hopp over|Inte nu|Senare|Hoppa över|Ei nyt|Myöhemmin|Ohita|Nie teraz|Później|Pomiń|Teď ne|Nyní ne|Později|Přeskočit)$\", \"i\"):visible",
-          "statusText": "Dismissing the optional passkey prompt"
-        }
-      },
-      {
-        "id": "n_pk_tc",
-        "kind": "tryCatch",
-        "position": {
-          "x": 600,
-          "y": 790
-        },
-        "config": {
-          "catchLog": "No more passkey prompts",
-          "catchLevel": "info"
-        }
-      },
-      {
         "id": "n_glvj5zbl",
         "kind": "goto",
         "position": {
@@ -809,7 +767,7 @@
           "y": 790
         },
         "config": {
-          "message": "SMS verification failed ({{phoneRent.phone}}). Ticketmaster showed: {{smsPageError}}. Cause: {{LAST_ERROR}}"
+          "message": "Phone verification failed ({{phoneRent.phone}}); the account was saved as unverified. Ticketmaster showed: {{smsPageError}}. Cause: {{LAST_ERROR}}"
         }
       },
       {
@@ -1978,6 +1936,354 @@
         "config": {
           "message": "Signup form: the Terms/Privacy checkbox could not be ticked, so Next stays disabled. Ticketmaster may have changed the signup form."
         }
+      },
+      {
+        "id": "n_sms_numbers",
+        "kind": "setVar",
+        "position": {
+          "x": 59.519138984177516,
+          "y": 592.551388134192
+        },
+        "config": {
+          "name": "phoneNumbersTried",
+          "value": 0
+        }
+      },
+      {
+        "id": "n_sms_count",
+        "kind": "math.incVar",
+        "position": {
+          "x": 419.5191389841775,
+          "y": 482.55138813419205
+        },
+        "config": {
+          "name": "phoneNumbersTried",
+          "current": "{{phoneNumbersTried}}",
+          "by": 1
+        }
+      },
+      {
+        "id": "n_sms_begin",
+        "kind": "setVar",
+        "position": {
+          "x": 599.5191389841775,
+          "y": 482.55138813419205
+        },
+        "config": {
+          "name": "phoneVerified",
+          "value": ""
+        }
+      },
+      {
+        "id": "n_sms_outcome",
+        "kind": "evaluate",
+        "position": {
+          "x": 782.3898864218961,
+          "y": 703.9763443391807
+        },
+        "config": {
+          "into": "phoneOutcome",
+          "script": "const shown = (el) => !!el && el.getClientRects().length > 0;\nconst clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim();\nconst deadline = Date.now() + 15000;\nwhile (Date.now() < deadline) {\n  if (shown(document.querySelector(\"input#otp-input-input\")) || shown(document.querySelector('[data-bdd=\"asvd-verify-button\"]'))) return { refused: false };\n  const tel = Array.from(document.querySelectorAll('input[type=\"tel\"]')).find(shown);\n  if (tel) {\n    const scope = tel.closest('[role=\"dialog\"], form') || document.body;\n    const texts = [];\n    for (const id of (tel.getAttribute(\"aria-describedby\") || \"\").split(/\\s+/)) {\n      const el = id && document.getElementById(id);\n      if (shown(el) && clean(el.textContent)) texts.push(clean(el.textContent));\n    }\n    for (const el of scope.querySelectorAll('[role=\"alert\"], [aria-live=\"assertive\"], [id*=\"error\" i], [class*=\"error\" i], [data-bdd*=\"error\" i]')) {\n      if (shown(el) && !el.contains(tel) && clean(el.textContent)) texts.push(clean(el.textContent));\n    }\n    if (tel.getAttribute(\"aria-invalid\") === \"true\" || texts.length) {\n      return { refused: true, text: Array.from(new Set(texts)).join(\" | \").slice(0, 300) || \"the phone field was marked invalid\" };\n    }\n  }\n  await new Promise((r) => setTimeout(r, 250));\n}\nreturn { refused: false };",
+          "statusText": "Checking whether Ticketmaster accepted the phone number"
+        }
+      },
+      {
+        "id": "n_sms_refused_branch",
+        "kind": "branch",
+        "position": {
+          "x": 782.3898864218961,
+          "y": 813.9763443391807
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{phoneOutcome.refused}}"
+        }
+      },
+      {
+        "id": "n_sms_refused",
+        "kind": "fail",
+        "position": {
+          "x": 962.3898864218961,
+          "y": 813.9763443391807
+        },
+        "config": {
+          "message": "Ticketmaster refused the phone number {{phoneRent.phone}}: {{phoneOutcome.text}}"
+        }
+      },
+      {
+        "id": "n_sms_ok",
+        "kind": "setVar",
+        "position": {
+          "x": 1331.7359932090658,
+          "y": 706.5794350424146
+        },
+        "config": {
+          "name": "phoneVerified",
+          "value": "yes"
+        }
+      },
+      {
+        "id": "n_sms_after",
+        "kind": "branch",
+        "position": {
+          "x": 960,
+          "y": 500
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{phoneVerified}}"
+        }
+      },
+      {
+        "id": "n_sms_retry_kind",
+        "kind": "branch",
+        "position": {
+          "x": 960,
+          "y": 610
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{LAST_ERROR}}",
+          "right": "Ticketmaster refused the phone number"
+        }
+      },
+      {
+        "id": "n_sms_retry_room",
+        "kind": "branch",
+        "position": {
+          "x": 960,
+          "y": 720
+        },
+        "config": {
+          "op": "<",
+          "left": "{{phoneNumbersTried}}",
+          "right": 3
+        }
+      },
+      {
+        "id": "n_sms_retry_log",
+        "kind": "log",
+        "position": {
+          "x": 780,
+          "y": 720
+        },
+        "config": {
+          "level": "warn",
+          "message": "Phone number {{phoneNumbersTried}} of 3 refused ({{phoneOutcome.text}}); renting another number"
+        }
+      },
+      {
+        "id": "n_sms_keep",
+        "kind": "accounts.save",
+        "position": {
+          "x": 1140,
+          "y": 830
+        },
+        "config": {
+          "email": "{{identity.email}}",
+          "password": "{{identity.password}}",
+          "status": "unverified",
+          "site": "{{tmRegion.site}}",
+          "session": true,
+          "notes": "Created on {{tmRegion.site}} ({{tmRegion.name}}); email verified, phone NOT verified after {{phoneNumbersTried}} number(s): {{LAST_ERROR}}",
+          "statusText": "Phone not verified; saving the account as unverified so it is not lost"
+        }
+      },
+      {
+        "id": "n_sms_keep_log",
+        "kind": "log",
+        "position": {
+          "x": 1140,
+          "y": 940
+        },
+        "config": {
+          "level": "warn",
+          "message": "Account saved to the Database as unverified (email verified, phone not): {{identity.email}}"
+        }
+      },
+      {
+        "id": "n_post_init",
+        "kind": "setVar",
+        "position": {
+          "x": 221.80199814012292,
+          "y": 697.1693894617226
+        },
+        "config": {
+          "name": "postRounds",
+          "value": 0
+        }
+      },
+      {
+        "id": "n_post_last0",
+        "kind": "setVar",
+        "position": {
+          "x": 401.8019981401229,
+          "y": 697.1693894617226
+        },
+        "config": {
+          "name": "postLast",
+          "value": ""
+        }
+      },
+      {
+        "id": "n_post_tc",
+        "kind": "tryCatch",
+        "position": {
+          "x": 581.8019981401229,
+          "y": 697.1693894617226
+        },
+        "config": {
+          "catchLog": "The page changed while looking for the passkey prompt; looking again",
+          "catchLevel": "info"
+        }
+      },
+      {
+        "id": "n_post_reset",
+        "kind": "setVar",
+        "position": {
+          "x": 581.8019981401229,
+          "y": 807.1693894617226
+        },
+        "config": {
+          "name": "postStep",
+          "value": ""
+        }
+      },
+      {
+        "id": "n_post_find",
+        "kind": "evaluate",
+        "position": {
+          "x": 761.8019981401229,
+          "y": 807.1693894617226
+        },
+        "config": {
+          "into": "postStep",
+          "script": "const last = \"{{postLast}}\";\nconst NOT_NOW = /^(Not Right Now|Not Now|Maybe Later|Skip|Pas maintenant|Plus tard|Ignorer|Nicht jetzt|Jetzt nicht|Später|Überspringen|Niet nu|Later|Overslaan|Ahora no|Ahora mismo no|Más tarde|Omitir|Non ora|Non adesso|Più tardi|Salta|Ikke nu|Ikke nå|Senere|Spring over|Hopp over|Inte nu|Senare|Hoppa över|Ei nyt|Myöhemmin|Ohita|Nie teraz|Później|Pomiń|Teď ne|Nyní ne|Později|Přeskočit|Not right now|No thanks|No, thanks|Skip for now|Remind me later|Do it later)$/i;\nconst clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim().replace(/[.!…]+$/, \"\");\nconst shown = (el) => {\n  if (!el || el.disabled || el.getAttribute(\"aria-disabled\") === \"true\") return false;\n  const r = el.getBoundingClientRect(), s = getComputedStyle(el);\n  return r.width > 4 && r.height > 4 && s.visibility !== \"hidden\" && s.display !== \"none\" && Number(s.opacity) > 0.1;\n};\nconst point = (el) => {\n  el.scrollIntoView({ block: \"center\", inline: \"center\" });\n  const r = el.getBoundingClientRect();\n  return { x: Math.round(r.left + r.width * (0.3 + Math.random() * 0.4)), y: Math.round(r.top + r.height * (0.3 + Math.random() * 0.4)) };\n};\n// A prompt is handled wherever it shows; the site home page without one ends it.\nconst find = () => {\n  for (const el of document.querySelectorAll('button, [role=\"button\"], a, input[type=\"button\"], input[type=\"submit\"]')) {\n    const label = clean(el.innerText || el.value || el.getAttribute(\"aria-label\"));\n    if (NOT_NOW.test(label) && shown(el)) return { kind: \"passkey\", el, label };\n  }\n  const next = Array.from(document.querySelectorAll('[data-bdd=\"next-button\"]')).find(shown);\n  if (next) return { kind: \"next\", el: next, label: clean(next.innerText) || \"next\" };\n  return /^www\\./i.test(location.hostname) ? { kind: \"done\" } : null;\n};\n// The screen just clicked is often still up while the page moves on: only\n// click the same kind again once it has stayed for 8 seconds.\nconst deadline = Date.now() + 30000;\nlet since = 0;\nwhile (Date.now() < deadline) {\n  const hit = find();\n  if (hit && hit.kind === \"done\") return hit;\n  if (hit && (hit.kind !== last || (since && Date.now() - since > 8000))) return { kind: hit.kind, label: hit.label, ...point(hit.el) };\n  since = hit ? since || Date.now() : 0;\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\" };",
+          "statusText": "Finishing sign-up: looking for the passkey prompt"
+        }
+      },
+      {
+        "id": "n_post_end",
+        "kind": "branch",
+        "position": {
+          "x": 761.8019981401229,
+          "y": 697.1693894617226
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{postStep.kind}}",
+          "right": "^(done|none)$"
+        }
+      },
+      {
+        "id": "n_post_room",
+        "kind": "branch",
+        "position": {
+          "x": 941.8019981401229,
+          "y": 697.1693894617226
+        },
+        "config": {
+          "op": "<",
+          "left": "{{postRounds}}",
+          "right": 8
+        }
+      },
+      {
+        "id": "n_post_giveup",
+        "kind": "log",
+        "position": {
+          "x": 941.8019981401229,
+          "y": 587.1693894617226
+        },
+        "config": {
+          "level": "warn",
+          "message": "Still on the sign-up pages after 8 steps; going on to the home page"
+        }
+      },
+      {
+        "id": "n_post_count",
+        "kind": "math.incVar",
+        "position": {
+          "x": 1121.801998140123,
+          "y": 697.1693894617226
+        },
+        "config": {
+          "name": "postRounds",
+          "current": "{{postRounds}}",
+          "by": 1
+        }
+      },
+      {
+        "id": "n_post_kind",
+        "kind": "branch",
+        "position": {
+          "x": 1301.801998140123,
+          "y": 697.1693894617226
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{postStep.kind}}",
+          "right": "^(next|passkey)$"
+        }
+      },
+      {
+        "id": "n_post_click",
+        "kind": "mouse.click",
+        "position": {
+          "x": 1481.801998140123,
+          "y": 697.1693894617226
+        },
+        "config": {
+          "x": "{{postStep.x}}",
+          "y": "{{postStep.y}}",
+          "statusText": "Finishing sign-up: clicking \"{{postStep.label}}\""
+        }
+      },
+      {
+        "id": "n_post_mark",
+        "kind": "setVar",
+        "position": {
+          "x": 1661.801998140123,
+          "y": 697.1693894617226
+        },
+        "config": {
+          "name": "postLast",
+          "value": "{{postStep.kind}}"
+        }
+      },
+      {
+        "id": "n_post_log",
+        "kind": "log",
+        "position": {
+          "x": 1841.801998140123,
+          "y": 697.1693894617226
+        },
+        "config": {
+          "level": "info",
+          "message": "Clicked \"{{postStep.label}}\" ({{postStep.kind}})"
+        }
+      },
+      {
+        "id": "n_post_settle",
+        "kind": "dwell",
+        "position": {
+          "x": 1841.801998140123,
+          "y": 807.1693894617226
+        },
+        "config": {
+          "ms": 1500
+        }
+      },
+      {
+        "id": "n_post_wait",
+        "kind": "dwell",
+        "position": {
+          "x": 1301.801998140123,
+          "y": 807.1693894617226
+        },
+        "config": {
+          "ms": 1000
+        }
       }
     ],
     "edges": [
@@ -2216,18 +2522,6 @@
         "to": "n_clec4rid"
       },
       {
-        "id": "e_9ygs8c4w",
-        "from": "n_t44xz7he",
-        "fromPort": "next",
-        "to": "n_smswrap"
-      },
-      {
-        "id": "e_a5muczvy",
-        "from": "n_clec4rid",
-        "fromPort": "next",
-        "to": "n_smsdeliv_check"
-      },
-      {
         "id": "e_smsdeliv_next",
         "from": "n_smsdeliv_check",
         "fromPort": "next",
@@ -2342,36 +2636,6 @@
         "to": "n_sms_fail"
       },
       {
-        "id": "e_cu7ucgjz",
-        "from": "n_as796xbk",
-        "fromPort": "next",
-        "to": "n_smswrap"
-      },
-      {
-        "id": "e_p45ohrla",
-        "from": "n_p39zycof",
-        "fromPort": "next",
-        "to": "n_pk_tc"
-      },
-      {
-        "id": "e_pk_loop",
-        "from": "n_pk_tc",
-        "fromPort": "loop",
-        "to": "n_n5bxd4po"
-      },
-      {
-        "id": "e_6ypth15e",
-        "from": "n_n5bxd4po",
-        "fromPort": "next",
-        "to": "n_pk_tc"
-      },
-      {
-        "id": "e_c7zwxa3q",
-        "from": "n_pk_tc",
-        "fromPort": "exit",
-        "to": "n_home_tc"
-      },
-      {
         "id": "e_pk_settings",
         "from": "n_glvj5zbl",
         "fromPort": "next",
@@ -2406,18 +2670,6 @@
         "from": "n_smswrap",
         "fromPort": "loop",
         "to": "n_skh785gq"
-      },
-      {
-        "id": "e_smswrap_exit",
-        "from": "n_smswrap",
-        "fromPort": "exit",
-        "to": "n_smsfinish"
-      },
-      {
-        "id": "e_smsfinish_next",
-        "from": "n_smsfinish",
-        "fromPort": "next",
-        "to": "n_p39zycof"
       },
       {
         "id": "e_smswrap_catch",
@@ -2528,12 +2780,6 @@
         "to": "n_ar_fail"
       },
       {
-        "id": "e_sms_evidence_next",
-        "from": "n_sms_evidence",
-        "fromPort": "next",
-        "to": "n_smsfailcatch"
-      },
-      {
         "id": "e_saved_log",
         "from": "n_gpectape",
         "fromPort": "next",
@@ -2639,7 +2885,7 @@
         "id": "e_n_phone_keep_branch_true",
         "from": "n_phone_keep_branch",
         "fromPort": "true",
-        "to": "n_t44xz7he"
+        "to": "n_sms_numbers"
       },
       {
         "id": "e_n_phone_keep_branch_false",
@@ -2699,7 +2945,7 @@
         "id": "e_n_phone_selected_next",
         "from": "n_phone_selected",
         "fromPort": "next",
-        "to": "n_t44xz7he"
+        "to": "n_sms_numbers"
       },
       {
         "id": "e_n_v4hxs2nq_next",
@@ -2778,13 +3024,253 @@
         "from": "n_terms_forced",
         "fromPort": "false",
         "to": "n_terms_fail"
+      },
+      {
+        "id": "e_n_sms_numbers_next",
+        "from": "n_sms_numbers",
+        "fromPort": "next",
+        "to": "n_t44xz7he"
+      },
+      {
+        "id": "e_n_t44xz7he_next",
+        "from": "n_t44xz7he",
+        "fromPort": "next",
+        "to": "n_sms_count"
+      },
+      {
+        "id": "e_n_sms_count_next",
+        "from": "n_sms_count",
+        "fromPort": "next",
+        "to": "n_sms_begin"
+      },
+      {
+        "id": "e_n_sms_begin_next",
+        "from": "n_sms_begin",
+        "fromPort": "next",
+        "to": "n_smswrap"
+      },
+      {
+        "id": "e_n_clec4rid_next",
+        "from": "n_clec4rid",
+        "fromPort": "next",
+        "to": "n_sms_outcome"
+      },
+      {
+        "id": "e_n_sms_outcome_next",
+        "from": "n_sms_outcome",
+        "fromPort": "next",
+        "to": "n_sms_refused_branch"
+      },
+      {
+        "id": "e_n_sms_refused_branch_true",
+        "from": "n_sms_refused_branch",
+        "fromPort": "true",
+        "to": "n_sms_refused"
+      },
+      {
+        "id": "e_n_sms_refused_branch_false",
+        "from": "n_sms_refused_branch",
+        "fromPort": "false",
+        "to": "n_smsdeliv_check"
+      },
+      {
+        "id": "e_n_as796xbk_next",
+        "from": "n_as796xbk",
+        "fromPort": "next",
+        "to": "n_sms_ok"
+      },
+      {
+        "id": "e_n_sms_ok_next",
+        "from": "n_sms_ok",
+        "fromPort": "next",
+        "to": "n_smswrap"
+      },
+      {
+        "id": "e_n_smswrap_exit",
+        "from": "n_smswrap",
+        "fromPort": "exit",
+        "to": "n_sms_after"
+      },
+      {
+        "id": "e_n_sms_after_true",
+        "from": "n_sms_after",
+        "fromPort": "true",
+        "to": "n_smsfinish"
+      },
+      {
+        "id": "e_n_sms_after_false",
+        "from": "n_sms_after",
+        "fromPort": "false",
+        "to": "n_sms_retry_kind"
+      },
+      {
+        "id": "e_n_sms_retry_kind_true",
+        "from": "n_sms_retry_kind",
+        "fromPort": "true",
+        "to": "n_sms_retry_room"
+      },
+      {
+        "id": "e_n_sms_retry_kind_false",
+        "from": "n_sms_retry_kind",
+        "fromPort": "false",
+        "to": "n_sms_keep"
+      },
+      {
+        "id": "e_n_sms_retry_room_true",
+        "from": "n_sms_retry_room",
+        "fromPort": "true",
+        "to": "n_sms_retry_log"
+      },
+      {
+        "id": "e_n_sms_retry_room_false",
+        "from": "n_sms_retry_room",
+        "fromPort": "false",
+        "to": "n_sms_keep"
+      },
+      {
+        "id": "e_n_sms_retry_log_next",
+        "from": "n_sms_retry_log",
+        "fromPort": "next",
+        "to": "n_t44xz7he"
+      },
+      {
+        "id": "e_n_sms_keep_next",
+        "from": "n_sms_keep",
+        "fromPort": "next",
+        "to": "n_sms_keep_log"
+      },
+      {
+        "id": "e_n_sms_keep_log_next",
+        "from": "n_sms_keep_log",
+        "fromPort": "next",
+        "to": "n_smsfailcatch"
+      },
+      {
+        "id": "e_n_smsfinish_next",
+        "from": "n_smsfinish",
+        "fromPort": "next",
+        "to": "n_post_init"
+      },
+      {
+        "id": "e_n_post_init_next",
+        "from": "n_post_init",
+        "fromPort": "next",
+        "to": "n_post_last0"
+      },
+      {
+        "id": "e_n_post_last0_next",
+        "from": "n_post_last0",
+        "fromPort": "next",
+        "to": "n_post_tc"
+      },
+      {
+        "id": "e_n_post_tc_loop",
+        "from": "n_post_tc",
+        "fromPort": "loop",
+        "to": "n_post_reset"
+      },
+      {
+        "id": "e_n_post_reset_next",
+        "from": "n_post_reset",
+        "fromPort": "next",
+        "to": "n_post_find"
+      },
+      {
+        "id": "e_n_post_find_next",
+        "from": "n_post_find",
+        "fromPort": "next",
+        "to": "n_post_tc"
+      },
+      {
+        "id": "e_n_post_tc_exit",
+        "from": "n_post_tc",
+        "fromPort": "exit",
+        "to": "n_post_end"
+      },
+      {
+        "id": "e_n_post_end_true",
+        "from": "n_post_end",
+        "fromPort": "true",
+        "to": "n_home_tc"
+      },
+      {
+        "id": "e_n_post_end_false",
+        "from": "n_post_end",
+        "fromPort": "false",
+        "to": "n_post_room"
+      },
+      {
+        "id": "e_n_post_room_false",
+        "from": "n_post_room",
+        "fromPort": "false",
+        "to": "n_post_giveup"
+      },
+      {
+        "id": "e_n_post_giveup_next",
+        "from": "n_post_giveup",
+        "fromPort": "next",
+        "to": "n_home_tc"
+      },
+      {
+        "id": "e_n_post_room_true",
+        "from": "n_post_room",
+        "fromPort": "true",
+        "to": "n_post_count"
+      },
+      {
+        "id": "e_n_post_count_next",
+        "from": "n_post_count",
+        "fromPort": "next",
+        "to": "n_post_kind"
+      },
+      {
+        "id": "e_n_post_kind_true",
+        "from": "n_post_kind",
+        "fromPort": "true",
+        "to": "n_post_click"
+      },
+      {
+        "id": "e_n_post_kind_false",
+        "from": "n_post_kind",
+        "fromPort": "false",
+        "to": "n_post_wait"
+      },
+      {
+        "id": "e_n_post_click_next",
+        "from": "n_post_click",
+        "fromPort": "next",
+        "to": "n_post_mark"
+      },
+      {
+        "id": "e_n_post_mark_next",
+        "from": "n_post_mark",
+        "fromPort": "next",
+        "to": "n_post_log"
+      },
+      {
+        "id": "e_n_post_log_next",
+        "from": "n_post_log",
+        "fromPort": "next",
+        "to": "n_post_settle"
+      },
+      {
+        "id": "e_n_post_settle_next",
+        "from": "n_post_settle",
+        "fromPort": "next",
+        "to": "n_post_tc"
+      },
+      {
+        "id": "e_n_post_wait_next",
+        "from": "n_post_wait",
+        "fromPort": "next",
+        "to": "n_post_tc"
       }
     ],
     "start": "n_1",
     "author": {
       "name": "Sete_",
       "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
-      "signature": "FvWx0nxylw071Ep2VesxJPqqQboW4sYg7i+OIWqx7qwwsw8ukg2B+uxgh3YEJUoq6GV7TYF4mXRhsYwTwVMTDA=="
+      "signature": "vgw/RuG1CtJDZSocQdXIX5Qs3yFr3CGaDf/2FAWMa1pcHtoR24vYBKppTM3YtDQ+936GyUnMfykVmwJpBBhWDg=="
     }
   }
 }
