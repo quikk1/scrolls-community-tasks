@@ -9,7 +9,10 @@ const SIZES = [...SHOE_SIZES, ...APPAREL_SIZES];
 const SHOPIFY_SIZES = [...SHOE_SIZES, '16', '17', '18'];
 const INPUT_SIZES = [...SHOPIFY_SIZES, ...APPAREL_SIZES];
 // SuperSwipe storefronts this module may enter. Keys are hostnames without "www.".
-const STORES = { 'shop.travisscott.com': 'Travis Scott', 'victorvictor.com': 'Victor Victor' };
+const STORES = { 'shop.travisscott.com': 'Travis Scott', 'victorvictor.com': 'Victor Victor', 'cactusplantfleamarket.com': 'Cactus Plant Flea Market' };
+// The storefront's U.S. state list (theme region short codes), for the CPFM address block.
+const US_REGIONS = 'Alabama:AL,Alaska:AK,Arizona:AZ,Arkansas:AR,California:CA,Colorado:CO,Connecticut:CT,Delaware:DE,District of Columbia:DC,Florida:FL,Georgia:GA,Hawaii:HI,Idaho:ID,Illinois:IL,Indiana:IN,Iowa:IA,Kansas:KS,Kentucky:KY,Louisiana:LA,Maine:ME,Maryland:MD,Massachusetts:MA,Michigan:MI,Minnesota:MN,Mississippi:MS,Missouri:MO,Montana:MT,Nebraska:NE,Nevada:NV,New Hampshire:NH,New Jersey:NJ,New Mexico:NM,New York:NY,North Carolina:NC,North Dakota:ND,Ohio:OH,Oklahoma:OK,Oregon:OR,Pennsylvania:PA,Puerto Rico:PR,Rhode Island:RI,South Carolina:SC,South Dakota:SD,Tennessee:TN,Texas:TX,Utah:UT,Vermont:VT,Virginia:VA,Washington:WA,West Virginia:WV,Wisconsin:WI,Wyoming:WY,Armed Forces Americas:AA,Armed Forces Europe:AE,Armed Forces Pacific:AP,American Samoa:AS,Federated States of Micronesia:FM,Guam:GU,Marshall Islands:MH,Northern Mariana Islands:MP,Palau:PW,U.S. Virgin Islands:VI,U.S. Minor Outlying Islands:UM'
+  .split(',').map(pair => pair.split(':'));
 const nodes = [];
 const edges = [];
 function node(id, kind, config, { linked = true } = {}) {
@@ -82,10 +85,14 @@ return true;
 `, 'travisStoreOpen');
 const SHOPIFY_CARD = '.RaffleMulti__item.js-raffle[data-raffle-id]';
 const SHOPIFY_DRAW = '[data-scrolls-shopify-draw="active"]';
-node('n_wait_products', 'waitFor', { selector: '.superswipe-block .superswipe-button, ' + SHOPIFY_CARD + ' [data-raffle-data]', state: 'attached', timeoutMs: 60000 });
+// Cactus Plant Flea Market runs the same raffle backend with a different theme: each draw's JSON
+// sits in <script class="raffle-data"> right before its .raffle-trigger button.
+const CPFM_DATA = 'script.raffle-data';
+node('n_wait_products', 'waitFor', { selector: '.superswipe-block .superswipe-button, ' + SHOPIFY_CARD + ' [data-raffle-data], ' + CPFM_DATA + ' + .raffle-trigger', state: 'attached', timeoutMs: 60000 });
 evaluate('n_detect_layout', `
-return location.hostname.replace(/^www\\./, '') === 'shop.travisscott.com' &&
-  !!document.querySelector(${JSON.stringify(SHOPIFY_CARD + ' [data-raffle-data]')});
+const site = location.hostname.replace(/^www\\./, '');
+return (site === 'shop.travisscott.com' && !!document.querySelector(${JSON.stringify(SHOPIFY_CARD + ' [data-raffle-data]')})) ||
+  (site === 'cactusplantfleamarket.com' && !!document.querySelector(${JSON.stringify(CPFM_DATA + ' + .raffle-trigger')}));
 `, 'travisShopifyLayout');
 node('n_layout', 'branch', { left: '{{vars.travisShopifyLayout}}', op: 'truthy' });
 evaluate('n_shipping_fields', `
@@ -521,49 +528,91 @@ const SHOPIFY_TURNSTILE = '#scrolls-shopify-turnstile';
 const SHOPIFY_TOKEN = SHOPIFY_TURNSTILE + ' input[name="cf-turnstile-response"][value]:not([value=""])';
 evaluate('n_shopify_draw', helpers + `
 const settings = {{vars.travisSettings}};
-const sizes = ${JSON.stringify(SHOPIFY_SIZES)};
-const cards = [...document.querySelectorAll(${JSON.stringify(SHOPIFY_CARD)})].filter(visible);
-const draws = cards.map(card => {
-  const title = card.querySelector('.js-product-title')?.textContent.trim() || '';
-  const colorway = card.querySelector('.js-add-description p')?.textContent.trim() || '';
-  return { card, title, colorway, label: colorway ? title + ' — ' + colorway : title };
-}).filter(draw => draw.title);
+const sizes = ${JSON.stringify(INPUT_SIZES)};
+const shoeSizes = ${JSON.stringify(SHOPIFY_SIZES)};
+const site = location.hostname.replace(/^www\\./, '');
+const layout = site === 'cactusplantfleamarket.com' ? 'cpfm' : 'travis';
+const store = layout === 'cpfm' ? 'Cactus Plant Flea Market' : 'Travis Scott';
+const parse = text => { try { return JSON.parse(text || '{}'); } catch { return null; } };
+let draws;
+if (layout === 'travis') {
+  draws = [...document.querySelectorAll(${JSON.stringify(SHOPIFY_CARD)})].filter(visible).map(card => {
+    const title = card.querySelector('.js-product-title')?.textContent.trim() || '';
+    const colorway = card.querySelector('.js-add-description p')?.textContent.trim() || '';
+    return { card, title, colorway, label: colorway ? title + ' — ' + colorway : title, releaseId: card.dataset.raffleId,
+      config: parse(card.querySelector('[data-raffle-data]')?.textContent) };
+  }).filter(draw => draw.title);
+} else {
+  // The theme may render a draw twice (grid and mobile layouts); keep one per draw id, visible first.
+  const byId = new Map();
+  for (const card of document.querySelectorAll(${JSON.stringify(CPFM_DATA)})) {
+    if (!card.nextElementSibling?.classList.contains('raffle-trigger')) continue;
+    const config = parse(card.textContent);
+    const title = String(config?.product?.title || '').trim();
+    if (!config?.rafId || !title) continue;
+    const shown = visible(card.nextElementSibling);
+    const prior = byId.get(config.rafId);
+    if (prior && (prior.shown || !shown)) continue;
+    // Titles end with the colorway in brackets, e.g. NIKE CPFM AIR FLEA 1 (BARLEY).
+    const colorway = (title.match(/\\(([^()]+)\\)\\s*$/) || [])[1] || '';
+    byId.set(config.rafId, { card, title, colorway, label: title, releaseId: config.rafId, config, shown });
+  }
+  draws = [...byId.values()];
+}
 const wanted = norm(settings.product);
-const matches = wanted ? draws.filter(draw => [draw.title, draw.colorway, draw.label].some(label => norm(label) === wanted)) : draws;
+// A blank title picks the only open draw; closed draws on the page are ignored.
+const matches = wanted ? draws.filter(draw => [draw.title, draw.colorway, draw.label].some(label => label && norm(label) === wanted))
+  : draws.filter(draw => layout === 'travis' || draw.config?.raffleStatus === 'open');
 if (matches.length !== 1)
-  throw new Error('Choose one Travis Scott draw by its exact title and colorway. Draws on this page: ' + (draws.map(draw => draw.label).join(', ') || 'none'));
-const { card, label } = matches[0];
-let config;
-try { config = JSON.parse(card.querySelector('[data-raffle-data]')?.textContent || '{}'); }
-catch { throw new Error('The selected Travis Scott draw has unreadable draw data.'); }
-const releaseId = card.dataset.raffleId;
+  throw new Error('Choose one ' + store + ' draw by its exact title' + (layout === 'travis' ? ' and colorway' : ' or colorway') + '. Draws on this page: ' + (draws.map(draw => draw.label).join(', ') || 'none'));
+const { card, label, releaseId, config } = matches[0];
+if (!config) throw new Error('The selected ' + store + ' draw has unreadable draw data.');
 if (config.rafId !== releaseId || config.raffleStatus !== 'open')
-  throw new Error('The selected Travis Scott draw is closed or unavailable.');
-if (config.raffleHideExtraFields !== true || config.raffleUsOnly !== true)
-  throw new Error('This Travis Scott draw does not use the supported U.S. contact form.');
+  throw new Error('The selected ' + store + ' draw is closed or unavailable.');
+// The storefront treats a missing raffleUsOnly as U.S.-only.
+const usOnly = config.raffleUsOnly !== false;
+const countries = String(config.raffleCountries || '').split(/[\\s,]+/).map(code => code.toUpperCase());
+if (layout === 'travis' ? (config.raffleHideExtraFields !== true || config.raffleUsOnly !== true) : !(usOnly || countries.includes('US')))
+  throw new Error('This ' + store + ' draw does not use the supported U.S. form.');
+const needsAddress = layout === 'cpfm' && config.raffleHideExtraFields !== true;
 let submitUrl;
 try { submitUrl = new URL(config.raffleSubmitUrl); } catch {}
 if (submitUrl?.protocol !== 'https:' || !/^[a-z0-9]+\\.execute-api\\.[a-z0-9-]+\\.amazonaws\\.com$/.test(submitUrl.hostname) || submitUrl.username || submitUrl.password)
-  throw new Error('The selected Travis Scott draw submits to an unrecognized address; not entering.');
+  throw new Error('The selected ' + store + ' draw submits to an unrecognized address; not entering.');
 const siteKey = String(config.raffleCaptchaTurnstileKey || '0x4AAAAAAABM6dKVzpGE1ibP');
-if (!/^0x[A-Za-z0-9_-]+$/.test(siteKey)) throw new Error('The selected Travis Scott draw has no valid verification key.');
-const status = card.querySelector('[data-signup-status]');
-if (!status) throw new Error('This draw is missing its signup status.');
-if (norm(status.textContent)) throw new Error('This draw already shows a signup status.');
-// The site's form offers every variant title as a size; the products are placeholders.
+if (!/^0x[A-Za-z0-9_-]+$/.test(siteKey)) throw new Error('The selected ' + store + ' draw has no valid verification key.');
+if (layout === 'travis') {
+  const status = card.querySelector('[data-signup-status]');
+  if (!status) throw new Error('This draw is missing its signup status.');
+  if (norm(status.textContent)) throw new Error('This draw already shows a signup status.');
+}
+// The site's form offers every variant title as a size (one variant: no picker); the products are placeholders.
+const canonical = value => {
+  const text = String(value ?? '').trim().toUpperCase().replace(/\\s+/g, ' ');
+  const words = { 'X-SMALL': 'XS', 'XSMALL': 'XS', 'EXTRA SMALL': 'XS', 'SMALL': 'S', 'MEDIUM': 'M', 'LARGE': 'L',
+    'X-LARGE': 'XL', 'XLARGE': 'XL', 'EXTRA LARGE': 'XL', 'XX-LARGE': 'XXL', 'XXLARGE': 'XXL', '2XL': 'XXL', '2X': 'XXL',
+    'XXX-LARGE': 'XXXL', 'XXXLARGE': 'XXXL', '3XL': 'XXXL', '3X': 'XXXL' };
+  if (words[text]) return words[text];
+  const shoe = text.match(/^(?:US ?)?(\\d{1,2}(?:\\.5)?)(?: ?US)?$/);
+  return shoe ? String(Number(shoe[1])) : text;
+};
 const offered = (config.product?.variants || []).map(variant => String(variant.public_title || 'One Size'));
-const available = offered.filter(size => sizes.includes(size));
-const mode = settings.sizeMode || 'Single size';
-const lower = sizes.indexOf(String(settings.sizeMinimum));
-const upper = sizes.indexOf(String(settings.sizeMaximum));
-const eligible = available.filter(size => {
-  if (mode === 'Random') return true;
-  if (mode === 'Single size') return size === String(settings.size);
-  const index = sizes.indexOf(size);
-  return index >= lower && index <= upper;
-});
-if (!eligible.length) throw new Error('No sizes match the selection. Available: ' + (offered.join(', ') || 'none'));
-const size = eligible[Math.floor(Math.random() * eligible.length)];
+let size;
+if (offered.length === 1) size = offered[0];
+else {
+  const mode = settings.sizeMode || 'Single size';
+  const lower = sizes.indexOf(String(settings.sizeMinimum));
+  const upper = sizes.indexOf(String(settings.sizeMaximum));
+  const eligible = offered.filter(label => {
+    const index = sizes.indexOf(canonical(label));
+    if (index < 0) return false;
+    if (mode === 'Random') return true;
+    if (mode === 'Single size') return sizes[index] === String(settings.size);
+    return index >= lower && index <= upper;
+  });
+  if (!eligible.length) throw new Error('No sizes match the selection. Available: ' + (offered.join(', ') || 'none'));
+  size = eligible[Math.floor(Math.random() * eligible.length)];
+}
 const addresses = Array.isArray(settings.addresses) ? settings.addresses : [];
 const address = addresses.find(item => item.isDefault) || addresses[0] || {};
 const identity = settings.identity || {};
@@ -576,15 +625,37 @@ const fields = {
 // Same checks as the storefront form: names of at least two characters, an email and a 10-digit U.S. number.
 if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(fields.email) || fields.firstName.length < 2 || fields.lastName.length < 2 || !/^[2-9]\\d{2}[2-9]\\d{6}$/.test(phone))
   throw new Error('The draw requires a first and last name (2+ characters), a valid email and a valid 10-digit U.S. phone number.');
+let shipping;
+if (needsAddress) {
+  const regions = ${JSON.stringify(US_REGIONS)};
+  const state = String(address.state || '').trim();
+  const region = regions.find(([name, code]) => norm(code) === norm(state) || norm(name) === norm(state));
+  const country = String(address.country || '').trim().toUpperCase();
+  const zip = String(address.postalCode || '').trim();
+  shipping = { address1: String(address.street1 || '').trim(), city: String(address.city || '').trim(), region: region ? region[1] : '', zip,
+    address2: String(address.street2 || '').trim() };
+  // The form checks: address and city of 3+ characters, a U.S. state and a ZIP code.
+  if (!addresses.length) throw new Error('Add a U.S. shipping address to this profile; ' + store + ' draws ask for one.');
+  if (country && !['US', 'USA', 'UNITED STATES'].includes(country)) throw new Error(store + ' draws ship to U.S. addresses only; this profile ships to ' + country + '.');
+  if (shipping.address1.length < 3 || shipping.city.length < 3) throw new Error('The profile shipping address needs a street address and city of 3+ characters.');
+  if (!region) throw new Error('The profile shipping state is not a U.S. state: ' + (state || 'blank') + '.');
+  if (!/^\\d{5}(-\\d{4})?$/.test(zip)) throw new Error('The profile shipping ZIP code is not a valid U.S. ZIP code: ' + (zip || 'blank') + '.');
+}
 const enterAll = settings.enterAllDraws === true || settings.enterAllDraws === 'true';
-if (enterAll && config.raffleShowEnterNextRaffle !== true)
+const offersAll = config.raffleShowEnterNextRaffle === true || config.showEnterNextRaffleCheckbox === true;
+if (enterAll && !offersAll)
   throw new Error('This draw does not offer entering the other draws; turn off Enter all draws.');
-for (const draw of cards) draw.removeAttribute('data-scrolls-shopify-draw');
+for (const draw of document.querySelectorAll('[data-scrolls-shopify-draw]')) draw.removeAttribute('data-scrolls-shopify-draw');
 card.setAttribute('data-scrolls-shopify-draw', 'active');
+card.setAttribute('data-scrolls-raffle-id', releaseId);
 return {
-  label: enterAll ? label + ' (+ other open draws)' : label, releaseId, submitUrl: submitUrl.href, siteKey, size, enterNextRaffle: enterAll,
-  // The storefront sends the number in international format, e.g. +1 602-555-0123.
-  fields: { ...fields, tel: '+1 ' + phone.slice(0, 3) + '-' + phone.slice(3, 6) + '-' + phone.slice(6) },
+  layout, site, label: enterAll ? label + ' (+ other open draws)' : label, releaseId, submitUrl: submitUrl.href, siteKey, size,
+  // CPFM leaves the option out of the request unless the draw shows it.
+  enterNextRaffle: layout === 'travis' || offersAll ? enterAll : undefined,
+  smsTerms: layout === 'cpfm' && config.raffleShowSmsTerms === true, shipping,
+  // Travis Scott sends +1 602-555-0123 (captured); the CPFM form formats a typed number as (602) 555-0123.
+  fields: { ...fields, tel: layout === 'travis' ? '+1 ' + phone.slice(0, 3) + '-' + phone.slice(3, 6) + '-' + phone.slice(6)
+    : '(' + phone.slice(0, 3) + ') ' + phone.slice(3, 6) + '-' + phone.slice(6) },
 };
 `, 'travisShopifyDraw', { linked: false });
 edge('n_layout', 'true', 'n_shopify_draw');
@@ -630,7 +701,7 @@ evaluate('n_shopify_submit', helpers + `
 const draw = {{vars.travisShopifyDraw}};
 const box = document.querySelector(${JSON.stringify(SHOPIFY_TURNSTILE)});
 const card = document.querySelector(${JSON.stringify(SHOPIFY_DRAW)});
-if (!box || card?.dataset.raffleId !== draw.releaseId) throw new Error('The storefront page changed before submitting; run again.');
+if (!box || card?.dataset.scrollsRaffleId !== draw.releaseId) throw new Error('The storefront page changed before submitting; run again.');
 const settle = async () => {
   for (let i = 0; i < 300 && box.dataset.scrollsState === 'sending'; i++) await new Promise(resolve => setTimeout(resolve, 100));
   if (box.dataset.scrollsState !== 'done') throw new Error('The entry request did not finish; check the inbox before running this profile again.');
@@ -647,8 +718,23 @@ else {
     const minute = new Date().toISOString().substring(0, 16).split('').reverse().join('');
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(minute));
     const ref = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
-    const body = { id: draw.releaseId, firstName: draw.fields.firstName, lastName: draw.fields.lastName, email: draw.fields.email, countryCode: 'US',
-      tel: draw.fields.tel, size: draw.size, agreeTerms: true, enterNextRaffle: draw.enterNextRaffle, captcha: token, ref };
+    const contact = { id: draw.releaseId, firstName: draw.fields.firstName, lastName: draw.fields.lastName, email: draw.fields.email, countryCode: 'US',
+      tel: draw.fields.tel, size: draw.size };
+    let body;
+    if (draw.layout === 'travis') body = { ...contact, agreeTerms: true, enterNextRaffle: draw.enterNextRaffle, captcha: token, ref };
+    else {
+      // Same fields and order as the CPFM form; optional parts are left out exactly as the form does.
+      body = { ...contact };
+      if (draw.shipping) {
+        const { address2, ...address } = draw.shipping;
+        body.address = address2 ? { ...address, address2 } : address;
+      }
+      body.captcha = token;
+      body.agreeTerms = true;
+      if (draw.smsTerms) body.agreeSmsTerms = true;
+      if (typeof draw.enterNextRaffle === 'boolean') body.enterNextRaffle = draw.enterNextRaffle;
+      body.ref = ref;
+    }
     const response = await fetch(draw.submitUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const text = await response.text();
     let message = '';
@@ -664,18 +750,20 @@ else {
 box.querySelector('.cf-turnstile')?.remove();
 box.style.display = 'none';
 if (!result.ok) throw new Error('The storefront rejected the entry (' + (result.status ? 'HTTP ' + result.status : 'network error') + (result.message ? ': ' + result.message : '') + ').');
-if (result.message.toLowerCase() !== 'success') throw new Error('The storefront did not confirm the entry' + (result.message ? ': ' + result.message : '.'));
-return { email: draw.fields.email, status: 'entered', site: 'shop.travisscott.com', releaseId: draw.releaseId, size: draw.size, entry: 'signup', enterNextRaffle: draw.enterNextRaffle };
+// Travis Scott confirms with {"message":"success"}. The CPFM form only checks for a 2xx reply; accept one with no message or "success".
+if (draw.layout === 'travis' ? result.message.toLowerCase() !== 'success' : !['', 'success'].includes(result.message.toLowerCase()))
+  throw new Error('The storefront did not confirm the entry' + (result.message ? ': ' + result.message : '.'));
+return { email: draw.fields.email, status: 'entered', site: draw.site, releaseId: draw.releaseId, size: draw.size, entry: 'signup', enterNextRaffle: !!draw.enterNextRaffle };
 `, 'travisOutcome', { linked: false });
 edge('n_shopify_token_branch', 'true', 'n_shopify_submit');
 edge('n_shopify_token_wait', 'next', 'n_shopify_submit');
 node('n_shopify_save_entry', 'inventory.record', { site: '{{vars.travisOutcome.site}}', productLabel: '{{vars.travisShopifyDraw.label}}', status: 'entered', email: '{{vars.travisOutcome.email}}', productUrl: '{{inputs.url}}', cost: 0, currency: 'USD', metadata: '{{vars.travisOutcome}}', into: 'travisEntry' });
 node('n_shopify_result', 'setResult', { value: '{{vars.travisOutcome}}' });
 
-const DESCRIPTION = 'Browser entry for SuperSwipe draws on shop.travisscott.com and victorvictor.com, and the Travis Scott U.S. Shopify draws. Shopify draws: picks the colorway and size, passes Cloudflare verification on the storefront and submits the entry automatically with the profile name, email and U.S. phone; records it only when the store confirms. SuperSwipe draws: fills shipping, solves Turnstile through Key Vault and submits; optional card-on-file checkout.';
-const URL_HINT = 'shop.travisscott.com or victorvictor.com. A password-protected store fails until the draw is live.';
-const PRODUCT_HINT = 'Leave blank for a single draw. For Travis Scott Shopify draws with the same title, enter the exact colorway (for example WHITE) or Title — Colorway.';
-const ENTER_ALL_HINT = 'Travis Scott Shopify draws only: also enters the other open draws on the page in the same size (the store\'s own "sign up for all" option).';
+const DESCRIPTION = 'Browser entry for SuperSwipe draws on shop.travisscott.com and victorvictor.com, and the Travis Scott and Cactus Plant Flea Market U.S. Shopify draws. Shopify draws: picks the colorway and size, passes Cloudflare verification on the storefront and submits the entry automatically with the profile name, email and U.S. phone (plus the U.S. shipping address on cactusplantfleamarket.com); records it only when the store confirms. SuperSwipe draws: fills shipping, solves Turnstile through Key Vault and submits; optional card-on-file checkout.';
+const URL_HINT = 'shop.travisscott.com, victorvictor.com or cactusplantfleamarket.com. A password-protected store fails until the draw is live.';
+const PRODUCT_HINT = 'Leave blank for a single draw. For Travis Scott Shopify draws with the same title, enter the exact colorway (for example WHITE) or Title — Colorway. On Cactus Plant Flea Market, the full title or the colorway in brackets (for example BARLEY).';
+const ENTER_ALL_HINT = 'Travis Scott and CPFM draws that offer it: also enters the other open draws on the page in the same size (the store\'s own "sign up for all" option).';
 const CARD_HINT = 'Enter draws that keep a card on file through Shopify checkout. Nothing is due today; the store charges the card later only if you are selected. Stops if checkout shows any amount due today.';
 const CARD_SOURCE_HINT = 'Address record card uses the card saved on each run\'s address (run from the Database; Scrolls 1.10.53+). Key Vault card uses one card for every run.';
 const CARD_ID_HINT = 'Only for Key Vault card. Leave blank for the default Key Vault card.';
@@ -683,9 +771,9 @@ const CARD_SOURCES = [{ value: 'address', label: 'Address record card' }, { valu
 const sizeInput = (id, label, defaultValue, equals) => ({ id, type: 'select', label, default: defaultValue, options: INPUT_SIZES,
   visibleWhen: { input: 'sizeMode', equals }, requiredWhen: { input: 'sizeMode', equals } });
 const graph = {
-  schemaVersion: 1, version: '0.8.0', metadata: {
+  schemaVersion: 1, version: '0.9.0', metadata: {
     id: 'travis-scott-browser', name: 'SuperSwipe — Browser Entry', class: 'raffle', description: DESCRIPTION,
-    tags: ['travis-scott', 'victor-victor', 'superswipe', 'browser', 'raffle'], inputs: [
+    tags: ['travis-scott', 'victor-victor', 'cactus-plant-flea-market', 'superswipe', 'browser', 'raffle'], inputs: [
       { id: 'url', label: 'Store / product URL', type: 'url', required: true, defaultValue: 'https://shop.travisscott.com/', hint: URL_HINT },
       { id: 'product', label: 'Exact product title', type: 'string', required: false, defaultValue: '', hint: PRODUCT_HINT },
       { id: 'sizeMode', label: 'Size selection', type: 'select', defaultValue: 'Single size', options: ['Single size', 'Size range', 'Random'], hint: 'Random chooses from available supported sizes. Size range chooses randomly within your inclusive bounds.' },
@@ -722,5 +810,5 @@ const graph = {
   },
 };
 const target = path.resolve(__dirname, '../tasks/travis-scott-browser.arcana-task.json');
-fs.writeFileSync(target, JSON.stringify({ format: 'arcana-task/v1', exportedAt: '2026-11-24T00:00:00.000Z', graph }, null, 2) + '\n');
+fs.writeFileSync(target, JSON.stringify({ format: 'arcana-task/v1', exportedAt: '2026-12-08T00:00:00.000Z', graph }, null, 2) + '\n');
 console.log(`Built ${nodes.length} browser flow nodes: ${target}`);

@@ -65,6 +65,20 @@ function shopifyFixture({ shopifyClosed, shopifyStale, submitUrl = SHOPIFY_SUBMI
   }).join('');
   return `<!doctype html><style>body{min-height:900px}</style>${cards}`;
 }
+const cpfmTitle = 'NIKE CPFM AIR FLEA 1 (BARLEY)';
+// Cactus Plant Flea Market theme (captured 8 Dec 2026): draw JSON in <script class="raffle-data"> before .raffle-trigger.
+// The open draw is rendered twice (one hidden copy); a second, closed draw shares the page.
+function cpfmFixture({ cpfmHideExtra = false, cpfmSms = false, cpfmEnterAll = false, cpfmOneSize = false, submitUrl = SHOPIFY_SUBMIT } = {}) {
+  const draw = (title, rafId, status) => ({ rafId, raffleStatus: status, buttonLabel: 'sign up', raffleSubmitUrl: submitUrl,
+    raffleCaptchaTurnstileKey: SHOPIFY_SITEKEY, raffleShowSmsTerms: cpfmSms, showEnterNextRaffleCheckbox: cpfmEnterAll,
+    raffleCaptchaType: 'jigsaw', raffleHideExtraFields: cpfmHideExtra, raffleUsOnly: true, raffleCountries: '',
+    product: { id: 1, title, variants: (cpfmOneSize ? ['One Size'] : ['4.5', '10.5', '15']).map((public_title, i) => ({ id: 100 + i, public_title })) } });
+  const article = (config, hidden) => `<article${hidden ? ' style="display:none"' : ''}><div class="product-item">
+    <script type="application/json" class="raffle-data">${JSON.stringify(config)}</script>
+    <div class="raffle-trigger"><button type="button" class="button small"><span>sign up</span></button></div></div></article>`;
+  const open = draw(cpfmTitle, 'cpfm-barley', 'open');
+  return `<!doctype html><main>${article(open, true)}${article(open)}${article(draw('NIKE CPFM AIR FLEA 1 (BLACK)', 'cpfm-black', 'closed'))}</main>`;
+}
 // Stand-in for Cloudflare's api.js: implicit rendering into .cf-turnstile with a hidden response input.
 function turnstileScript(mode) {
   return `(() => {
@@ -232,7 +246,7 @@ async function main() {
       currentOptions = options;
       currentController = new AbortController();
       const context = await browser.newContext();
-      const storeUrl = options.url || 'https://shop.travisscott.com/';
+      const storeUrl = options.url || (options.cpfm ? 'https://cactusplantfleamarket.com/' : 'https://shop.travisscott.com/');
       const origin = new URL(storeUrl).origin;
       // Last-registered routes win: offline by default, then specific pages.
       await context.route("**/*", route => route.abort());
@@ -254,7 +268,7 @@ async function main() {
       });
       await context.route(PCI + '/**', route => route.fulfill({ contentType: 'text/html', body: cardFrame(route.request().url().split('/').pop().replace('.html', '')) }));
       await context.route('**/*', route => route.request().url() === storeUrl
-        ? route.fulfill({ contentType: 'text/html', body: options.shopify ? shopifyFixture(options) : fixture(options) })
+        ? route.fulfill({ contentType: 'text/html', body: options.cpfm ? cpfmFixture(options) : options.shopify ? shopifyFixture(options) : fixture(options) })
         : route.request().url() === new URL('/password', storeUrl).href ? route.fulfill({ contentType: 'text/html', body: '<form action="/password"><input name="password"></form>' })
         : route.request().url().startsWith('https://captcha.superswipe.com/')
           ? route.fulfill({ contentType: 'text/html', body: '<div>Offline verification</div>' + (options.noSiteKey ? '' : '<script type="text/plain">turnstile.render("#w",{sitekey:"0xOFFLINE_TEST_SITEKEY"})</script>') }) : route.fallback());
@@ -266,7 +280,7 @@ async function main() {
         if (n.id === 'n_cookies_before_draw' && !options.naturalInput) n.config.script = n.config.script.replace('const timeoutMs = 4500;', 'const timeoutMs = 20;');
         if (n.config.timeoutMs) n.config.timeoutMs = 1500;
       }
-      const address = { isDefault: true, firstName: 'Jane', lastName: "O'Neil", country: options.hiddenRegion ? 'HK' : 'US', street1: '123 Example St', street2: '', city: 'Test City', state: options.hiddenRegion ? '' : options.stateName || 'AZ', postalCode: options.hiddenRegion ? '' : '85001', phone: options.phone || '+16025550123' };
+      const address = { isDefault: true, firstName: 'Jane', lastName: "O'Neil", country: options.hiddenRegion ? 'HK' : options.country || 'US', street1: '123 Example St', street2: options.street2 || '', city: 'Test City', state: options.hiddenRegion ? '' : options.stateName || 'AZ', postalCode: options.hiddenRegion ? '' : '85001', phone: options.phone || '+16025550123' };
       const vars = new Map();
       const actions = [];
       const ctx = { page, context, profile: { id: 'offline-profile', name: 'Offline', persona: {
@@ -304,6 +318,34 @@ async function main() {
         await Promise.all(actions);
         if (options.error) {
           assert.ok(error, name + ' must fail'); assert.match(error.message, options.error); assert.equal(recorded.length, 0);
+        } else if (options.cpfm) {
+          if (error) throw error;
+          assert.equal(recorded.length, 1);
+          assert.equal(recorded[0].productLabel, cpfmTitle + (options.enterAllDraws ? ' (+ other open draws)' : ''));
+          assert.equal(recorded[0].site, 'cactusplantfleamarket.com');
+          assert.equal(recorded[0].metadata.releaseId, 'cpfm-barley');
+          assert.ok((options.expectedSizes || ['10.5']).includes(recorded[0].metadata.size));
+          assert.ok(!JSON.stringify([...vars.values(), recorded]).includes('fixture-turnstile-token'), 'the token must not reach graph variables or inventory');
+          assert.equal(shopifySubmissions.length, 1);
+          const { body, origin, at } = shopifySubmissions[0];
+          assert.equal(origin, 'https://cactusplantfleamarket.com');
+          // Same keys and order as the CPFM form: address unless hidden, SMS terms and enter-all only when shown.
+          const keys = ['id', 'firstName', 'lastName', 'email', 'countryCode', 'tel', 'size'];
+          if (!options.cpfmHideExtra) keys.push('address');
+          keys.push('captcha', 'agreeTerms');
+          if (options.cpfmSms) keys.push('agreeSmsTerms');
+          if (options.cpfmEnterAll) keys.push('enterNextRaffle');
+          keys.push('ref');
+          assert.deepEqual(Object.keys(body), keys);
+          assert.deepEqual({ id: body.id, firstName: body.firstName, lastName: body.lastName, email: body.email, countryCode: body.countryCode, tel: body.tel, size: body.size, captcha: body.captcha, agreeTerms: body.agreeTerms },
+            { id: 'cpfm-barley', firstName: 'Jane', lastName: "O'Neil", email: 'jane@example.com', countryCode: 'US', tel: '(602) 555-0123', size: recorded[0].metadata.size, captcha: 'fixture-turnstile-token', agreeTerms: true });
+          if (!options.cpfmHideExtra) assert.deepEqual(body.address, { address1: '123 Example St', city: 'Test City', region: 'AZ', zip: '85001', ...(options.street2 ? { address2: options.street2 } : {}) });
+          if (options.cpfmSms) assert.equal(body.agreeSmsTerms, true);
+          if (options.cpfmEnterAll) assert.equal(body.enterNextRaffle, !!options.enterAllDraws);
+          const refFor = ms => require('node:crypto').createHash('sha256').update(new Date(ms).toISOString().substring(0, 16).split('').reverse().join('')).digest('hex');
+          assert.ok([refFor(at), refFor(at - 60000)].includes(body.ref), 'ref must be SHA-256 of the reversed UTC minute');
+          assert.equal(await page.locator('body').getAttribute('data-turnstile-sitekey'), SHOPIFY_SITEKEY);
+          assert.equal(await page.locator('#scrolls-shopify-turnstile').isVisible(), false);
         } else if (options.shopify) {
           if (error) throw error;
           assert.equal(recorded.length, 1);
@@ -344,8 +386,8 @@ async function main() {
             assert.deepEqual(vars.get('travisTurnstile'), { provider: 'capsolver', elapsedMs: 1 });
           }
         }
-        if (options.shopify) assert.equal(solverCalls.length, 0);
-        if (options.shopify && options.error) assert.equal(shopifySubmissions.length, options.submits ?? 0);
+        if (options.shopify || options.cpfm) assert.equal(solverCalls.length, 0);
+        if ((options.shopify || options.cpfm) && options.error) assert.equal(shopifySubmissions.length, options.submits ?? 0);
         console.log('PASS ' + name);
       } finally { await context.close(); }
     }
@@ -366,6 +408,25 @@ async function main() {
     await scenario('Shopify draw stops when verification never completes', { ...shopify, turnstile: 'never', error: /Timeout/ });
     await scenario('Shopify draw reports a store rejection and records nothing', { ...shopify, entryResponse: [400, 'Invalid captcha'], submits: 1, error: /rejected the entry \(HTTP 400: Invalid captcha\)/ });
     await scenario('Shopify draw needs the store confirmation', { ...shopify, entryResponse: [200, 'pending'], submits: 1, error: /did not confirm the entry: pending/ });
+    const cpfm = { cpfm: true, product: '' };
+    await scenario('CPFM blank title enters the only open draw with the shipping address', cpfm);
+    await scenario('CPFM colorway in brackets and full state name', { ...cpfm, product: 'barley', stateName: 'Arizona', size: '15', expectedSizes: ['15'] });
+    await scenario('CPFM full title, address line 2 and size range', { ...cpfm, product: cpfmTitle, street2: 'Apt 4', sizeMode: 'Size range', sizeMinimum: '4', sizeMaximum: '11', expectedSizes: ['4.5', '10.5'] });
+    await scenario('CPFM interactive verification box', { ...cpfm, turnstile: 'interactive' });
+    await scenario('CPFM hidden extra fields send no address', { ...cpfm, cpfmHideExtra: true, noAddress: true });
+    await scenario('CPFM SMS terms and enter-all when the draw shows them', { ...cpfm, cpfmSms: true, cpfmEnterAll: true, enterAllDraws: true });
+    await scenario('CPFM enter-all off is sent when the draw shows it', { ...cpfm, cpfmEnterAll: true });
+    await scenario('CPFM one-size draw needs no size match', { ...cpfm, cpfmOneSize: true, size: '9', expectedSizes: ['One Size'] });
+    await scenario('CPFM refuses enter-all when the draw does not offer it', { ...cpfm, enterAllDraws: true, error: /does not offer entering the other draws/ });
+    await scenario('CPFM closed draw by name', { ...cpfm, product: 'BLACK', error: /closed or unavailable/ });
+    await scenario('CPFM unknown title lists the draws', { ...cpfm, product: 'RED', error: /Choose one Cactus Plant Flea Market draw.*AIR FLEA 1 \(BARLEY\), NIKE CPFM AIR FLEA 1 \(BLACK\)/ });
+    await scenario('CPFM needs a shipping address', { ...cpfm, noAddress: true, error: /Add a U\.S\. shipping address/ });
+    await scenario('CPFM refuses a non-U.S. address', { ...cpfm, country: 'CA', error: /U\.S\. addresses only; this profile ships to CA/ });
+    await scenario('CPFM refuses an unknown state', { ...cpfm, stateName: 'Ontario', error: /not a U\.S\. state: Ontario/ });
+    await scenario('CPFM refuses a size it does not offer', { ...cpfm, size: '12', error: /No sizes match the selection\. Available: 4\.5, 10\.5, 15/ });
+    await scenario('CPFM never sends details to an unknown endpoint', { ...cpfm, submitUrl: 'https://collector.example.com/raffle/entry', error: /unrecognized address/ });
+    await scenario('CPFM store rejection records nothing', { ...cpfm, entryResponse: [400, 'Invalid captcha'], submits: 1, error: /rejected the entry \(HTTP 400: Invalid captcha\)/ });
+    await scenario('CPFM unexpected reply message records nothing', { ...cpfm, entryResponse: [200, 'pending'], submits: 1, error: /did not confirm the entry: pending/ });
     await scenario('Correct detached dialog, exact size, quoted name, blank optional address and confirmed inventory');
     await scenario('State dropdown and separate phone prefix', { stateSelect: true, phonePrefix: true });
     await scenario('State dropdown matches full state name', { stateSelect: true, stateName: 'Arizona' });

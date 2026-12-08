@@ -65,6 +65,7 @@
       "tags": [
         "travis-scott",
         "victor-victor",
+        "cactus-plant-flea-market",
         "superswipe",
         "browser",
         "raffle"
@@ -82,8 +83,8 @@
         "email",
         "turnstile"
       ],
-      "version": "0.8.0",
-      "description": "Browser entry for SuperSwipe draws on shop.travisscott.com and victorvictor.com, and the Travis Scott U.S. Shopify draws. Shopify draws: picks the colorway and size, passes Cloudflare verification on the storefront and submits the entry automatically with the profile name, email and U.S. phone; records it only when the store confirms. SuperSwipe draws: fills shipping, solves Turnstile through Key Vault and submits; optional card-on-file checkout.",
+      "version": "0.9.0",
+      "description": "Browser entry for SuperSwipe draws on shop.travisscott.com and victorvictor.com, and the Travis Scott and Cactus Plant Flea Market U.S. Shopify draws. Shopify draws: picks the colorway and size, passes Cloudflare verification on the storefront and submits the entry automatically with the profile name, email and U.S. phone (plus the U.S. shipping address on cactusplantfleamarket.com); records it only when the store confirms. SuperSwipe draws: fills shipping, solves Turnstile through Key Vault and submits; optional card-on-file checkout.",
       "author": {
         "name": "Scrolls",
         "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E="
@@ -92,7 +93,7 @@
       "minAppVersion": "1.6.0",
       "addressMode": "database",
       "publishedAt": "2026-11-24",
-      "devNotes": "Travis Scott Shopify draws are fully automatic from 0.8.0: the module passes Cloudflare verification on the storefront (clicking the box if asked) and sends the same entry request as the site. Use U.S. profiles with a valid U.S. phone number, the exact colorway in Exact product title when draws share a title, and Retries per profile 0 (one entry per person). Enter all draws uses the store's own option to enter every open draw in the same size. The Key Vault Turnstile solver applies only to SuperSwipe draws."
+      "devNotes": "Travis Scott Shopify draws are fully automatic from 0.8.0: the module passes Cloudflare verification on the storefront (clicking the box if asked) and sends the same entry request as the site. Use U.S. profiles with a valid U.S. phone number, the exact colorway in Exact product title when draws share a title, and Retries per profile 0 (one entry per person). Enter all draws uses the store's own option to enter every open draw in the same size. Cactus Plant Flea Market (0.9.0) uses the same raffle backend: profiles also need a U.S. shipping address (street, city, state, ZIP), and Exact product title takes the full title or the colorway in brackets (BARLEY). The Key Vault Turnstile solver applies only to SuperSwipe draws."
     },
     {
       "id": "outlook",

@@ -4,7 +4,7 @@ Available in **Library → SuperSwipe — Browser Entry (formerly Travis Scott �
 
 ## Travis Scott Shopify draws
 
-Install or update **SuperSwipe — Browser Entry** to version 0.8.0 in the **Library**.
+Install or update **SuperSwipe — Browser Entry** to version 0.8.0 or newer in the **Library**.
 
 1. Use eligible U.S. profiles, each with its own first and last name, email and a valid U.S. phone number (address phone, else identity phone). Keep **Retries per profile** at 0: the storefront allows one entry per person.
 2. Use `https://shop.travisscott.com/`. When draws share a title, enter the colorway (for example **GRADIENT CAMO**, **WHITE** or **BLACK**) in **Exact product title**, or the full title followed by an em dash and the colorway.
@@ -14,6 +14,18 @@ Install or update **SuperSwipe — Browser Entry** to version 0.8.0 in the **Lib
 The run is automatic. The storefront's driving game only unlocks its form in the browser and is not part of the entry. The module renders the storefront's Cloudflare Turnstile widget on the page and waits for it to pass. If Cloudflare asks for a check, it clicks the box once and waits up to 90 seconds. You can also complete the check in the browser during that time. It then sends the same JSON request the storefront sends (`POST` to the draw's `raffleSubmitUrl`: draw id, name, email, `US`, phone as `+1 XXX-XXX-XXXX`, size, terms accepted, the enter-all choice, the Turnstile token and the storefront's time reference). It records an entry only for an HTTP 200 `{"message":"success"}` reply. A rejection (for example an invalid token) is reported with its HTTP status and is not recorded or resubmitted.
 
 The module refuses a draw whose submit address is not an AWS API Gateway host, so contact details never go to an unexpected endpoint. The Turnstile token stays in the page; it is not stored in graph variables or inventory. Selected entrants receive a checkout link by email from the storefront.
+
+## Cactus Plant Flea Market draws
+
+Version 0.9.0 adds `https://cactusplantfleamarket.com/`. The store runs the same raffle backend as the Travis Scott draws, with a different theme. Each draw's data is in a `<script class="raffle-data">` element just before its **sign up** button.
+
+1. Use eligible U.S. profiles with a name, email, valid U.S. phone **and a U.S. shipping address** (street and city of 3+ characters, state as a code or full name, 5-digit ZIP). The store's form asks for the address unless a draw hides the extra fields. Keep **Retries per profile** at 0 (one entry per person).
+2. With several open draws on the page, enter the full title (for example **NIKE CPFM AIR FLEA 1 (BARLEY)**) or just the colorway in brackets (**BARLEY**) in **Exact product title**. A blank title works only when the page has one open draw. Closed draws are ignored.
+3. Sizes come from the draw's size list. A one-variant draw uses its only size.
+
+The module sends the same request as the store's form, with the same keys in the same order: draw id, name, email, `US`, phone as the form formats it (`(602) 555-0123`), size, `address` (`address1`, `city`, `region` as the state code, `zip`, plus `address2` when set), the Turnstile token, terms accepted and the time reference. It adds the SMS consent and enter-all fields only when the draw shows those checkboxes. The jigsaw puzzle only unlocks the form in the browser and is not part of the entry. The store's own form treats any 2xx reply as entered. The module records an entry for a 2xx reply with no message or `success`, and reports any other message without recording.
+
+Verification: offline fixtures modelled on the live theme (captured 8 December 2026). A dry run against the saved live homepage, with the endpoint and Cloudflare stubbed, found its three open draws and built the entry for the BARLEY draw. No live entry was made.
 
 ## SuperSwipe draws
 
