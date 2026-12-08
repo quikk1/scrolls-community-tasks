@@ -2622,6 +2622,11 @@
           }
         }
       ]
+    },
+    "author": {
+      "name": "Scrolls",
+      "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
+      "signature": "8orxvLct135YtkP51o1rQ7dkbL5z8eG+qMbVHMUXCGGg0+fQA+Zfu6kSw7m33s9ia6qB2jaRvOrZpuqKUcReCQ=="
     }
   }
 }
