@@ -2,6 +2,16 @@
 
 Available in **Library → SuperSwipe — Browser Entry (formerly Travis Scott — Browser Entry)**. Requires **Scrolls 1.6.0 or newer**.
 
+## Choosing who enters (0.9.1)
+
+Each run is one record chosen on the **Addresses** tab. That record supplies the name, phone and shipping address. The **Email** tab chooses the email:
+
+- **Profile email** (the default) uses each record's own saved email. Generated records have none, so pick a list or catch-all for those.
+- **Email list** pairs the emails in order with the selected records, one email per record. Extras on either side are not run.
+- **Catch-all** makes a fresh alias on your catch-all domain for each record.
+
+The run count is the number of address/email pairs. Each step shows a plain status line in the Runs table (for example "Waiting for Cloudflare verification" or "Sending the entry"). A successful run returns a summary such as `Entered NIKE CPFM AIR FLEA 1 (BARLEY) · size 10.5`.
+
 ## Travis Scott Shopify draws
 
 Install or update **SuperSwipe — Browser Entry** to version 0.8.0 or newer in the **Library**.

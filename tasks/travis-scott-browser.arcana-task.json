@@ -3,7 +3,7 @@
   "exportedAt": "2026-12-08T00:00:00.000Z",
   "graph": {
     "schemaVersion": 1,
-    "version": "0.9.0",
+    "version": "0.9.1",
     "metadata": {
       "id": "travis-scott-browser",
       "name": "SuperSwipe — Browser Entry",
@@ -273,7 +273,8 @@
         },
         "config": {
           "script": "\nconst settings = {{vars.travisSettings}};\nconst stores = {\"shop.travisscott.com\":\"Travis Scott\",\"victorvictor.com\":\"Victor Victor\",\"cactusplantfleamarket.com\":\"Cactus Plant Flea Market\"};\nconst url = new URL(settings.url);\nif (url.protocol !== 'https:' || !stores[url.hostname.replace(/^www\\./, '')] || url.username || url.password)\n  throw new Error('Use an HTTPS URL on ' + Object.keys(stores).join(' or ') + '.');\nconst allowedSizes = [\"3.5\",\"4\",\"4.5\",\"5\",\"5.5\",\"6\",\"6.5\",\"7\",\"7.5\",\"8\",\"8.5\",\"9\",\"9.5\",\"10\",\"10.5\",\"11\",\"11.5\",\"12\",\"12.5\",\"13\",\"14\",\"15\",\"16\",\"17\",\"18\",\"XS\",\"S\",\"M\",\"L\",\"XL\",\"XXL\",\"XXXL\"];\nconst shoeSizes = [\"3.5\",\"4\",\"4.5\",\"5\",\"5.5\",\"6\",\"6.5\",\"7\",\"7.5\",\"8\",\"8.5\",\"9\",\"9.5\",\"10\",\"10.5\",\"11\",\"11.5\",\"12\",\"12.5\",\"13\",\"14\",\"15\",\"16\",\"17\",\"18\"];\nconst mode = settings.sizeMode || 'Single size';\nif (!['Single size', 'Size range', 'Random'].includes(mode)) throw new Error('Choose Single size, Size range or Random.');\nif (mode === 'Single size' && !allowedSizes.includes(String(settings.size))) throw new Error('Choose a size from the supported size list.');\nconst minimum = allowedSizes.indexOf(String(settings.sizeMinimum)), maximum = allowedSizes.indexOf(String(settings.sizeMaximum));\nif (mode === 'Size range' && (minimum < 0 || maximum < 0 || minimum > maximum))\n  throw new Error('Choose a valid size range with minimum no greater than maximum.');\nif (mode === 'Size range' && shoeSizes.includes(String(settings.sizeMinimum)) !== shoeSizes.includes(String(settings.sizeMaximum)))\n  throw new Error('Choose a valid size range: use two shoe sizes or two apparel sizes.');\nreturn true;\n",
-          "into": "travisPreflight"
+          "into": "travisPreflight",
+          "statusText": "Checking the run settings"
         }
       },
       {
@@ -286,7 +287,8 @@
         "config": {
           "url": "{{inputs.url}}",
           "waitUntil": "domcontentloaded",
-          "timeoutMs": 60000
+          "timeoutMs": 60000,
+          "statusText": "Opening the store"
         }
       },
       {
@@ -298,7 +300,8 @@
         },
         "config": {
           "script": "\nconst stores = {\"shop.travisscott.com\":\"Travis Scott\",\"victorvictor.com\":\"Victor Victor\",\"cactusplantfleamarket.com\":\"Cactus Plant Flea Market\"};\nif (location.protocol !== 'https:' || !stores[location.hostname.replace(/^www\\./, '')])\n  throw new Error('The page left the supported store: ' + location.hostname);\nif (/^\\/password(\\/|$)/.test(location.pathname)) throw new Error('The store is password-protected; run again once the draw page is live.');\nreturn true;\n",
-          "into": "travisStoreOpen"
+          "into": "travisStoreOpen",
+          "statusText": "Checking the store is open"
         }
       },
       {
@@ -311,7 +314,8 @@
         "config": {
           "selector": ".superswipe-block .superswipe-button, .RaffleMulti__item.js-raffle[data-raffle-id] [data-raffle-data], script.raffle-data + .raffle-trigger",
           "state": "attached",
-          "timeoutMs": 60000
+          "timeoutMs": 60000,
+          "statusText": "Waiting for the draws to load"
         }
       },
       {
@@ -323,7 +327,8 @@
         },
         "config": {
           "script": "\nconst site = location.hostname.replace(/^www\\./, '');\nreturn (site === 'shop.travisscott.com' && !!document.querySelector(\".RaffleMulti__item.js-raffle[data-raffle-id] [data-raffle-data]\")) ||\n  (site === 'cactusplantfleamarket.com' && !!document.querySelector(\"script.raffle-data + .raffle-trigger\"));\n",
-          "into": "travisShopifyLayout"
+          "into": "travisShopifyLayout",
+          "statusText": "Waiting for the draws to load"
         }
       },
       {
@@ -347,7 +352,8 @@
         },
         "config": {
           "script": "\nconst settings = {{vars.travisSettings}};\nconst allowedSizes = [\"3.5\",\"4\",\"4.5\",\"5\",\"5.5\",\"6\",\"6.5\",\"7\",\"7.5\",\"8\",\"8.5\",\"9\",\"9.5\",\"10\",\"10.5\",\"11\",\"11.5\",\"12\",\"12.5\",\"13\",\"14\",\"15\",\"XS\",\"S\",\"M\",\"L\",\"XL\",\"XXL\",\"XXXL\"];\nif (settings.sizeMode === 'Size range' && ![settings.sizeMinimum, settings.sizeMaximum].every(size => allowedSizes.includes(String(size))))\n  throw new Error('Choose a valid size range for this SuperSwipe draw.');\nif ((!settings.sizeMode || settings.sizeMode === 'Single size') && !allowedSizes.includes(String(settings.size)))\n  throw new Error('Choose a size from the supported size list for this SuperSwipe draw.');\nconst addresses = Array.isArray(settings.addresses) ? settings.addresses : [];\nconst address = addresses.find(a => a.isDefault) || addresses[0];\nif (!address) throw new Error('Add a shipping address to this profile before running.');\nconst identity = settings.identity || {};\nconst fields = {\n  first_name: address.firstName || identity.firstName, last_name: address.lastName || identity.lastName,\n  email: identity.email, phone: address.phone || identity.phone,\n  address1: address.street1, address2: address.street2 || '', city: address.city,\n  state: address.state || '', zip: address.postalCode || '', country: String(address.country || '').toUpperCase(),\n};\nfor (const key of ['first_name', 'last_name', 'email', 'phone', 'address1', 'city', 'country']) {\n  if (!String(fields[key] || '').trim()) throw new Error('Profile shipping/contact field missing: ' + key);\n}\nif (!/^[A-Z]{2}$/.test(fields.country)) throw new Error('Shipping country must be a two-letter country code.');\nreturn fields;\n",
-          "into": "travisFields"
+          "into": "travisFields",
+          "statusText": "Reading the profile details"
         }
       },
       {
@@ -359,7 +365,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst settings = {{vars.travisSettings}};\nconst stores = {\"shop.travisscott.com\":\"Travis Scott\",\"victorvictor.com\":\"Victor Victor\",\"cactusplantfleamarket.com\":\"Cactus Plant Flea Market\"};\nconst site = location.hostname.replace(/^www\\./, '');\nif (!stores[site]) throw new Error('The page left the supported store: ' + location.hostname);\nconst configOf = block => { try { return JSON.parse(block.querySelector('[data-superswipe-config]').textContent); } catch { return null; } };\nconst draws = [...document.querySelectorAll('.superswipe-block')].filter(configOf);\nconst titles = [...new Set(draws.map(block => configOf(block).title))];\nconst wanted = norm(settings.product);\nconst matches = wanted ? draws.filter(block => norm(configOf(block).title) === wanted) : draws;\n// Themes may render one draw twice (for example desktop and mobile layouts).\nconst launches = [...new Set(matches.map(block => block.dataset.superswipeLaunchId || configOf(block).title))];\nif (launches.length !== 1) {\n  const found = titles.length ? ' Draws on this page: ' + titles.join('; ') + '.' : '';\n  if (!wanted) throw new Error('This page has ' + titles.length + ' draws; enter the exact product title.' + found);\n  throw new Error('Expected one exact product match; found ' + launches.length + '. Check the product title.' + found);\n}\nconst block = matches.find(visible) || matches[0];\nconst cfg = configOf(block);\nconst releaseMode = block.dataset.releaseMode || cfg.releaseMode || 'standard';\nconst cardDraws = settings.cardDraws === true || settings.cardDraws === 'true';\n// \"standard\" draws hand off to Shopify checkout with a deferred-payment selling\n// plan: $0 today, charged only if selected. Entering them needs an explicit opt-in.\nif (releaseMode === 'standard' && !cardDraws) throw new Error('This draw needs a card on file ($0 today, charged only if selected). Turn on Card draws to enter it; no-payment entry draws need nothing.');\nif (!['pay_after', 'standard'].includes(releaseMode)) throw new Error('This module supports no-payment and card-on-file entry draws only.');\nconst variants = JSON.parse(block.querySelector('[data-superswipe-variants]').textContent);\nconst allowedSizes = [\"3.5\",\"4\",\"4.5\",\"5\",\"5.5\",\"6\",\"6.5\",\"7\",\"7.5\",\"8\",\"8.5\",\"9\",\"9.5\",\"10\",\"10.5\",\"11\",\"11.5\",\"12\",\"12.5\",\"13\",\"14\",\"15\",\"XS\",\"S\",\"M\",\"L\",\"XL\",\"XXL\",\"XXXL\"];\n// Shopify size labels vary by store: \"Small\", \"X-Large\", \"US 10.5\" and so on.\nconst canonical = value => {\n  const label = String(value ?? '').trim().toUpperCase().replace(/\\s+/g, ' ');\n  const words = { 'X-SMALL': 'XS', 'XSMALL': 'XS', 'EXTRA SMALL': 'XS', 'SMALL': 'S', 'MEDIUM': 'M', 'LARGE': 'L',\n    'X-LARGE': 'XL', 'XLARGE': 'XL', 'EXTRA LARGE': 'XL', 'XX-LARGE': 'XXL', 'XXLARGE': 'XXL', '2XL': 'XXL', '2X': 'XXL',\n    'XXX-LARGE': 'XXXL', 'XXXLARGE': 'XXXL', '3XL': 'XXXL', '3X': 'XXXL' };\n  if (words[label]) return words[label];\n  const shoe = label.match(/^(?:US ?)?(\\d{1,2}(?:\\.5)?)(?: ?US)?$/);\n  return shoe ? String(Number(shoe[1])) : label;\n};\nconst optionNames = Array.isArray(cfg.optionNames) ? cfg.optionNames : [];\nconst optionAt = (variant, index) => Array.isArray(variant.options) ? variant.options[index] : variant['option' + (index + 1)];\nconst distinct = index => new Set(variants.map(v => String(optionAt(v, index)))).size;\n// Mirrors the widget: one variant has no picker, several option names use option chips.\nlet selection = 'chip', sizeOf = variant => variant.title;\nif (variants.length === 1) selection = 'none';\nelse if (optionNames.length > 1) {\n  selection = 'options';\n  let sizeIndex = optionNames.findIndex(name => /size/i.test(name));\n  const varying = optionNames.map((_, i) => i).filter(i => distinct(i) > 1);\n  if (sizeIndex < 0 && varying.length === 1) sizeIndex = varying[0];\n  if (sizeIndex < 0) throw new Error('This draw has ' + optionNames.join(' / ') + ' choices without a size option; it is not supported.');\n  const others = varying.filter(i => i !== sizeIndex);\n  if (others.length) throw new Error('This draw also asks for ' + others.map(i => optionNames[i]).join(' / ') + '; only size choices are supported.');\n  sizeOf = variant => optionAt(variant, sizeIndex);\n}\nconst mode = settings.sizeMode || 'Single size';\nconst rank = size => allowedSizes.indexOf(size);\nconst available = variants.filter(v => v.available !== false);\nlet sizes;\nif (selection === 'none') {\n  // One-size product: a size picker setting only matters if the variant is itself a supported size.\n  const only = canonical(sizeOf(variants[0]));\n  const matchesSetting = mode === 'Random' || !allowedSizes.includes(only) ||\n    (mode === 'Single size' ? only === String(settings.size) : rank(only) >= rank(String(settings.sizeMinimum)) && rank(only) <= rank(String(settings.sizeMaximum)));\n  sizes = matchesSetting ? available : [];\n} else sizes = available.filter(v => {\n  const size = canonical(sizeOf(v));\n  return allowedSizes.includes(size) && (\n    mode === 'Single size' ? size === String(settings.size) :\n    mode === 'Size range' ? rank(size) >= rank(String(settings.sizeMinimum)) && rank(size) <= rank(String(settings.sizeMaximum)) : true);\n});\nif (!sizes.length || (mode === 'Single size' && sizes.length !== 1))\n  throw new Error('Requested size is missing or unavailable; no sizes match the selection. Available: ' + (available.map(v => sizeOf(v)).join(', ') || 'none') + '.');\nconst variant = sizes[mode === 'Single size' ? 0 : Math.floor(Math.random() * sizes.length)];\nif (!/^\\d+$/.test(String(variant.id))) throw new Error('Invalid product variant.');\ndocument.querySelectorAll('[data-scrolls-travis-product]').forEach(el => el.removeAttribute('data-scrolls-travis-product'));\nblock.setAttribute('data-scrolls-travis-product', 'active');\nreturn { title: cfg.title, site, releaseMode, releaseId: block.dataset.superswipeLaunchId, variantId: String(variant.id), size: String(sizeOf(variant)), selection,\n  options: selection === 'options' ? optionNames.map((_, i) => String(optionAt(variant, i))) : [] };\n",
-          "into": "travisProduct"
+          "into": "travisProduct",
+          "statusText": "Finding the draw"
         }
       },
       {
@@ -384,7 +391,8 @@
         "config": {
           "selector": "[data-scrolls-travis-product=\"active\"] .superswipe-button:not([disabled])",
           "state": "visible",
-          "timeoutMs": 60000
+          "timeoutMs": 60000,
+          "statusText": "Waiting for the draw to open"
         }
       },
       {
@@ -396,7 +404,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst timeoutMs = 4500;\nconst deadline = Date.now() + timeoutMs;\nconst dismiss = () => {\n  const button = document.querySelector('#cookiebanner a.c-button');\n  if (visible(button) && norm(button.textContent) === 'ok') { button.click(); return true; }\n  for (const host of document.querySelectorAll('csm-cookie-consent, .csm-cmp-root')) {\n    const accept = [...(host.shadowRoot || host).querySelectorAll('button, a[role=\"button\"]')]\n      .find(el => visible(el) && /^(accept|accept all|allow all|ok|got it|agree|i agree)$/.test(norm(el.textContent)));\n    if (accept) { accept.click(); return true; }\n  }\n  const popupClose = [...document.querySelectorAll('button.klaviyo-close-form')].find(visible);\n  if (popupClose) { popupClose.click(); return true; }\n  return false;\n};\ndo {\n  if (dismiss()) return true;\n  if (Date.now() >= deadline) return false;\n  await new Promise(resolve => setTimeout(resolve, 100));\n} while (true);\n",
-          "into": "travisCookiesAccepted"
+          "into": "travisCookiesAccepted",
+          "statusText": "Closing cookie and sign-up popups"
         }
       },
       {
@@ -409,7 +418,8 @@
         "config": {
           "selector": "[data-scrolls-travis-product=\"active\"] .superswipe-button",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Opening the draw"
         }
       },
       {
@@ -421,7 +431,8 @@
         },
         "config": {
           "selector": ".superswipe-modal[aria-hidden=\"false\"]",
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Opening the draw"
         }
       },
       {
@@ -433,7 +444,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst product = {{vars.travisProduct}};\nconst matches = [...document.querySelectorAll('.superswipe-modal')].filter(el => visible(el) && norm(el.querySelector('.superswipe-product')?.textContent) === norm(product.title));\nif (matches.length !== 1) throw new Error('Could not identify the selected product dialog.');\ndocument.querySelectorAll('[data-scrolls-travis-dialog]').forEach(el => el.removeAttribute('data-scrolls-travis-dialog'));\nconst modal = matches[0];\nif (visible(modal.querySelector('.superswipe-entry-success'))) throw new Error('This browser already shows an entry for this draw; no new entry was recorded.');\nif (visible(modal.querySelector('.superswipe-pickup-main-wrap'))) throw new Error('This draw is pickup-only; pickup draws are not supported.');\nmodal.setAttribute('data-scrolls-travis-dialog', 'active');\nreturn true;\n",
-          "into": "travisDialogReady"
+          "into": "travisDialogReady",
+          "statusText": "Opening the draw"
         }
       },
       {
@@ -445,7 +457,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst timeoutMs = 0;\nconst deadline = Date.now() + timeoutMs;\nconst dismiss = () => {\n  const button = document.querySelector('#cookiebanner a.c-button');\n  if (visible(button) && norm(button.textContent) === 'ok') { button.click(); return true; }\n  for (const host of document.querySelectorAll('csm-cookie-consent, .csm-cmp-root')) {\n    const accept = [...(host.shadowRoot || host).querySelectorAll('button, a[role=\"button\"]')]\n      .find(el => visible(el) && /^(accept|accept all|allow all|ok|got it|agree|i agree)$/.test(norm(el.textContent)));\n    if (accept) { accept.click(); return true; }\n  }\n  const popupClose = [...document.querySelectorAll('button.klaviyo-close-form')].find(visible);\n  if (popupClose) { popupClose.click(); return true; }\n  return false;\n};\ndo {\n  if (dismiss()) return true;\n  if (Date.now() >= deadline) return false;\n  await new Promise(resolve => setTimeout(resolve, 100));\n} while (true);\n",
-          "into": "travisCookiesAccepted"
+          "into": "travisCookiesAccepted",
+          "statusText": "Closing cookie and sign-up popups"
         }
       },
       {
@@ -471,7 +484,8 @@
         "config": {
           "selector": "[data-scrolls-travis-dialog=\"active\"] .superswipe-size-chip[data-variant-id=\"{{vars.travisProduct.variantId}}\"]",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Choosing the size"
         }
       },
       {
@@ -483,7 +497,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst modal = dialog();\nconst product = {{vars.travisProduct}};\nfor (const [index, value] of product.options.entries()) {\n  const chip = [...modal.querySelectorAll('.superswipe-option-chip[data-option-index=\"' + index + '\"]')].find(el => el.dataset.optionValue === value);\n  if (!chip || chip.disabled) throw new Error('The draw option ' + value + ' is missing or unavailable.');\n  if (chip.getAttribute('aria-checked') !== 'true') {\n    await new Promise(resolve => setTimeout(resolve, 250 + Math.random() * 450));\n    chip.click();\n  }\n}\nreturn true;\n",
-          "into": "travisOptionsReady"
+          "into": "travisOptionsReady",
+          "statusText": "Choosing the size"
         }
       },
       {
@@ -495,7 +510,8 @@
         },
         "config": {
           "script": "\nconst modal = document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\nconst product = {{vars.travisProduct}};\nconst selected = product.selection === 'chip' ? modal?.querySelector('.superswipe-size-chip[aria-checked=\"true\"]')?.dataset.variantId :\n  product.selection === 'options' ? modal?.querySelector('select.superswipe-size')?.value : product.variantId;\nif (selected !== product.variantId) throw new Error('The requested size was not selected.');\nreturn true;\n",
-          "into": "travisSizeReady"
+          "into": "travisSizeReady",
+          "statusText": "Choosing the size"
         }
       },
       {
@@ -519,7 +535,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst modal = dialog();\nif (!visible(modal)) throw new Error('The selected draw dialog is no longer visible.');\nconst boxes = [...modal.querySelectorAll('.superswipe-terms-accept input.superswipe-checkbox[type=\"checkbox\"]')];\nif (boxes.length !== 5) throw new Error('Expected five draw acknowledgment boxes; found ' + boxes.length + '.');\nif (boxes.some(box => box.disabled)) throw new Error('The site has disabled the draw acknowledgment boxes.');\nreturn true;\n",
-          "into": "travisTermsReady"
+          "into": "travisTermsReady",
+          "statusText": "Accepting the draw terms"
         }
       },
       {
@@ -543,7 +560,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst modal = dialog();\nif (!visible(modal)) throw new Error('The selected draw dialog is no longer visible.');\nconst boxes = modal.querySelectorAll('.superswipe-terms-accept input.superswipe-checkbox[type=\"checkbox\"]');\nif (boxes.length !== 5) throw new Error('Expected five draw acknowledgment boxes; found ' + boxes.length + '.');\nconst box = boxes[0];\nif (box.disabled) throw new Error('The site has disabled the draw acknowledgment boxes.');\nif (!box.checked) box.click();\nif (!box.checked) throw new Error('The site did not keep all draw acknowledgment boxes checked.');\nreturn true;\n",
-          "into": "travisTermsReady"
+          "into": "travisTermsReady",
+          "statusText": "Accepting the draw terms"
         }
       },
       {
@@ -567,7 +585,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst modal = dialog();\nif (!visible(modal)) throw new Error('The selected draw dialog is no longer visible.');\nconst boxes = modal.querySelectorAll('.superswipe-terms-accept input.superswipe-checkbox[type=\"checkbox\"]');\nif (boxes.length !== 5) throw new Error('Expected five draw acknowledgment boxes; found ' + boxes.length + '.');\nconst box = boxes[1];\nif (box.disabled) throw new Error('The site has disabled the draw acknowledgment boxes.');\nif (!box.checked) box.click();\nif (!box.checked) throw new Error('The site did not keep all draw acknowledgment boxes checked.');\nreturn true;\n",
-          "into": "travisTermsReady"
+          "into": "travisTermsReady",
+          "statusText": "Accepting the draw terms"
         }
       },
       {
@@ -591,7 +610,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst modal = dialog();\nif (!visible(modal)) throw new Error('The selected draw dialog is no longer visible.');\nconst boxes = modal.querySelectorAll('.superswipe-terms-accept input.superswipe-checkbox[type=\"checkbox\"]');\nif (boxes.length !== 5) throw new Error('Expected five draw acknowledgment boxes; found ' + boxes.length + '.');\nconst box = boxes[2];\nif (box.disabled) throw new Error('The site has disabled the draw acknowledgment boxes.');\nif (!box.checked) box.click();\nif (!box.checked) throw new Error('The site did not keep all draw acknowledgment boxes checked.');\nreturn true;\n",
-          "into": "travisTermsReady"
+          "into": "travisTermsReady",
+          "statusText": "Accepting the draw terms"
         }
       },
       {
@@ -615,7 +635,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst modal = dialog();\nif (!visible(modal)) throw new Error('The selected draw dialog is no longer visible.');\nconst boxes = modal.querySelectorAll('.superswipe-terms-accept input.superswipe-checkbox[type=\"checkbox\"]');\nif (boxes.length !== 5) throw new Error('Expected five draw acknowledgment boxes; found ' + boxes.length + '.');\nconst box = boxes[3];\nif (box.disabled) throw new Error('The site has disabled the draw acknowledgment boxes.');\nif (!box.checked) box.click();\nif (!box.checked) throw new Error('The site did not keep all draw acknowledgment boxes checked.');\nreturn true;\n",
-          "into": "travisTermsReady"
+          "into": "travisTermsReady",
+          "statusText": "Accepting the draw terms"
         }
       },
       {
@@ -639,7 +660,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst modal = dialog();\nif (!visible(modal)) throw new Error('The selected draw dialog is no longer visible.');\nconst boxes = modal.querySelectorAll('.superswipe-terms-accept input.superswipe-checkbox[type=\"checkbox\"]');\nif (boxes.length !== 5) throw new Error('Expected five draw acknowledgment boxes; found ' + boxes.length + '.');\nconst box = boxes[4];\nif (box.disabled) throw new Error('The site has disabled the draw acknowledgment boxes.');\nif (!box.checked) box.click();\nif (!box.checked) throw new Error('The site did not keep all draw acknowledgment boxes checked.');\nreturn true;\n",
-          "into": "travisTermsReady"
+          "into": "travisTermsReady",
+          "statusText": "Accepting the draw terms"
         }
       },
       {
@@ -651,7 +673,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst boxes = dialog()?.querySelectorAll('.superswipe-terms-accept input.superswipe-checkbox[type=\"checkbox\"]');\nif (!boxes || boxes.length !== 5 || [...boxes].some(box => !box.checked)) throw new Error('The site did not keep all draw acknowledgment boxes checked.');\nreturn true;\n",
-          "into": "travisTermsReady"
+          "into": "travisTermsReady",
+          "statusText": "Accepting the draw terms"
         }
       },
       {
@@ -663,7 +686,8 @@
         },
         "config": {
           "selector": "[data-scrolls-travis-dialog=\"active\"] .superswipe-continue-button:not([disabled])",
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Accepting the draw terms"
         }
       },
       {
@@ -675,7 +699,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst timeoutMs = 0;\nconst deadline = Date.now() + timeoutMs;\nconst dismiss = () => {\n  const button = document.querySelector('#cookiebanner a.c-button');\n  if (visible(button) && norm(button.textContent) === 'ok') { button.click(); return true; }\n  for (const host of document.querySelectorAll('csm-cookie-consent, .csm-cmp-root')) {\n    const accept = [...(host.shadowRoot || host).querySelectorAll('button, a[role=\"button\"]')]\n      .find(el => visible(el) && /^(accept|accept all|allow all|ok|got it|agree|i agree)$/.test(norm(el.textContent)));\n    if (accept) { accept.click(); return true; }\n  }\n  const popupClose = [...document.querySelectorAll('button.klaviyo-close-form')].find(visible);\n  if (popupClose) { popupClose.click(); return true; }\n  return false;\n};\ndo {\n  if (dismiss()) return true;\n  if (Date.now() >= deadline) return false;\n  await new Promise(resolve => setTimeout(resolve, 100));\n} while (true);\n",
-          "into": "travisCookiesAccepted"
+          "into": "travisCookiesAccepted",
+          "statusText": "Closing cookie and sign-up popups"
         }
       },
       {
@@ -687,7 +712,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst product = {{vars.travisProduct}};\nconst deadline = Date.now() + 30000;\nconst findModal = () => {\n  const active = dialog();\n  if (visible(active)) return active;\n  const modal = [...document.querySelectorAll('.superswipe-modal')].find(el => visible(el) && norm(el.querySelector('.superswipe-product')?.textContent) === norm(product.title));\n  if (modal) {\n    document.querySelectorAll('[data-scrolls-travis-dialog]').forEach(el => el.removeAttribute('data-scrolls-travis-dialog'));\n    modal.setAttribute('data-scrolls-travis-dialog', 'active');\n  }\n  return modal;\n};\nwhile (true) {\n  const modal = findModal();\n  const button = [...(modal?.querySelectorAll('.superswipe-continue-button') || [])].find(visible);\n  if (button && !button.disabled) {\n    button.scrollIntoView({ block: 'center' });\n    button.click();\n    return true;\n  }\n  if (Date.now() > deadline) {\n    const state = !modal ? 'no visible draw dialog' : !button ? 'Continue is hidden' : 'Continue is disabled';\n    const text = (modal || document.body).innerText.replace(/\\s+/g, ' ').trim().slice(0, 240);\n    throw new Error('Could not press Continue (' + state + '). The page shows: ' + text);\n  }\n  await new Promise(resolve => setTimeout(resolve, 250));\n}\n",
-          "into": "travisContinued"
+          "into": "travisContinued",
+          "statusText": "Continuing to the entry form"
         }
       },
       {
@@ -712,7 +738,8 @@
         },
         "config": {
           "selector": "[data-scrolls-travis-dialog=\"active\"] .superswipe-entry-form:not([hidden]) input[name=\"first_name\"]",
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Continuing to the entry form"
         }
       },
       {
@@ -724,7 +751,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst timeoutMs = 0;\nconst deadline = Date.now() + timeoutMs;\nconst dismiss = () => {\n  const button = document.querySelector('#cookiebanner a.c-button');\n  if (visible(button) && norm(button.textContent) === 'ok') { button.click(); return true; }\n  for (const host of document.querySelectorAll('csm-cookie-consent, .csm-cmp-root')) {\n    const accept = [...(host.shadowRoot || host).querySelectorAll('button, a[role=\"button\"]')]\n      .find(el => visible(el) && /^(accept|accept all|allow all|ok|got it|agree|i agree)$/.test(norm(el.textContent)));\n    if (accept) { accept.click(); return true; }\n  }\n  const popupClose = [...document.querySelectorAll('button.klaviyo-close-form')].find(visible);\n  if (popupClose) { popupClose.click(); return true; }\n  return false;\n};\ndo {\n  if (dismiss()) return true;\n  if (Date.now() >= deadline) return false;\n  await new Promise(resolve => setTimeout(resolve, 100));\n} while (true);\n",
-          "into": "travisCookiesAccepted"
+          "into": "travisCookiesAccepted",
+          "statusText": "Closing cookie and sign-up popups"
         }
       },
       {
@@ -749,7 +777,8 @@
         "config": {
           "selector": "[data-scrolls-travis-dialog=\"active\"] select[name=\"country\"]",
           "value": "{{vars.travisFields.country}}",
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling the entry form"
         }
       },
       {
@@ -761,7 +790,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst fields = {{vars.travisFields}};\nconst prefix = dialog()?.querySelector('[data-pa-phone-prefix]')?.textContent?.replace(/\\D/g, '') || '';\nconst digits = String(fields.phone).replace(/\\D/g, '');\nif (prefix && String(fields.phone).trim().startsWith('+') && digits.startsWith(prefix)) fields.phone = digits.slice(prefix.length);\nreturn fields;\n",
-          "into": "travisFields"
+          "into": "travisFields",
+          "statusText": "Filling the entry form"
         }
       },
       {
@@ -773,7 +803,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst timeoutMs = 0;\nconst deadline = Date.now() + timeoutMs;\nconst dismiss = () => {\n  const button = document.querySelector('#cookiebanner a.c-button');\n  if (visible(button) && norm(button.textContent) === 'ok') { button.click(); return true; }\n  for (const host of document.querySelectorAll('csm-cookie-consent, .csm-cmp-root')) {\n    const accept = [...(host.shadowRoot || host).querySelectorAll('button, a[role=\"button\"]')]\n      .find(el => visible(el) && /^(accept|accept all|allow all|ok|got it|agree|i agree)$/.test(norm(el.textContent)));\n    if (accept) { accept.click(); return true; }\n  }\n  const popupClose = [...document.querySelectorAll('button.klaviyo-close-form')].find(visible);\n  if (popupClose) { popupClose.click(); return true; }\n  return false;\n};\ndo {\n  if (dismiss()) return true;\n  if (Date.now() >= deadline) return false;\n  await new Promise(resolve => setTimeout(resolve, 100));\n} while (true);\n",
-          "into": "travisCookiesAccepted"
+          "into": "travisCookiesAccepted",
+          "statusText": "Closing cookie and sign-up popups"
         }
       },
       {
@@ -787,7 +818,8 @@
           "selector": "[data-scrolls-travis-dialog=\"active\"] input[name=\"first_name\"]",
           "value": "{{vars.travisFields.first_name}}",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling the entry form"
         }
       },
       {
@@ -799,7 +831,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst timeoutMs = 0;\nconst deadline = Date.now() + timeoutMs;\nconst dismiss = () => {\n  const button = document.querySelector('#cookiebanner a.c-button');\n  if (visible(button) && norm(button.textContent) === 'ok') { button.click(); return true; }\n  for (const host of document.querySelectorAll('csm-cookie-consent, .csm-cmp-root')) {\n    const accept = [...(host.shadowRoot || host).querySelectorAll('button, a[role=\"button\"]')]\n      .find(el => visible(el) && /^(accept|accept all|allow all|ok|got it|agree|i agree)$/.test(norm(el.textContent)));\n    if (accept) { accept.click(); return true; }\n  }\n  const popupClose = [...document.querySelectorAll('button.klaviyo-close-form')].find(visible);\n  if (popupClose) { popupClose.click(); return true; }\n  return false;\n};\ndo {\n  if (dismiss()) return true;\n  if (Date.now() >= deadline) return false;\n  await new Promise(resolve => setTimeout(resolve, 100));\n} while (true);\n",
-          "into": "travisCookiesAccepted"
+          "into": "travisCookiesAccepted",
+          "statusText": "Closing cookie and sign-up popups"
         }
       },
       {
@@ -813,7 +846,8 @@
           "selector": "[data-scrolls-travis-dialog=\"active\"] input[name=\"last_name\"]",
           "value": "{{vars.travisFields.last_name}}",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling the entry form"
         }
       },
       {
@@ -825,7 +859,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst timeoutMs = 0;\nconst deadline = Date.now() + timeoutMs;\nconst dismiss = () => {\n  const button = document.querySelector('#cookiebanner a.c-button');\n  if (visible(button) && norm(button.textContent) === 'ok') { button.click(); return true; }\n  for (const host of document.querySelectorAll('csm-cookie-consent, .csm-cmp-root')) {\n    const accept = [...(host.shadowRoot || host).querySelectorAll('button, a[role=\"button\"]')]\n      .find(el => visible(el) && /^(accept|accept all|allow all|ok|got it|agree|i agree)$/.test(norm(el.textContent)));\n    if (accept) { accept.click(); return true; }\n  }\n  const popupClose = [...document.querySelectorAll('button.klaviyo-close-form')].find(visible);\n  if (popupClose) { popupClose.click(); return true; }\n  return false;\n};\ndo {\n  if (dismiss()) return true;\n  if (Date.now() >= deadline) return false;\n  await new Promise(resolve => setTimeout(resolve, 100));\n} while (true);\n",
-          "into": "travisCookiesAccepted"
+          "into": "travisCookiesAccepted",
+          "statusText": "Closing cookie and sign-up popups"
         }
       },
       {
@@ -839,7 +874,8 @@
           "selector": "[data-scrolls-travis-dialog=\"active\"] input[name=\"email\"]",
           "value": "{{vars.travisFields.email}}",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling the entry form"
         }
       },
       {
@@ -851,7 +887,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst timeoutMs = 0;\nconst deadline = Date.now() + timeoutMs;\nconst dismiss = () => {\n  const button = document.querySelector('#cookiebanner a.c-button');\n  if (visible(button) && norm(button.textContent) === 'ok') { button.click(); return true; }\n  for (const host of document.querySelectorAll('csm-cookie-consent, .csm-cmp-root')) {\n    const accept = [...(host.shadowRoot || host).querySelectorAll('button, a[role=\"button\"]')]\n      .find(el => visible(el) && /^(accept|accept all|allow all|ok|got it|agree|i agree)$/.test(norm(el.textContent)));\n    if (accept) { accept.click(); return true; }\n  }\n  const popupClose = [...document.querySelectorAll('button.klaviyo-close-form')].find(visible);\n  if (popupClose) { popupClose.click(); return true; }\n  return false;\n};\ndo {\n  if (dismiss()) return true;\n  if (Date.now() >= deadline) return false;\n  await new Promise(resolve => setTimeout(resolve, 100));\n} while (true);\n",
-          "into": "travisCookiesAccepted"
+          "into": "travisCookiesAccepted",
+          "statusText": "Closing cookie and sign-up popups"
         }
       },
       {
@@ -865,7 +902,8 @@
           "selector": "[data-scrolls-travis-dialog=\"active\"] input[name=\"phone\"]",
           "value": "{{vars.travisFields.phone}}",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling the entry form"
         }
       },
       {
@@ -877,7 +915,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst timeoutMs = 0;\nconst deadline = Date.now() + timeoutMs;\nconst dismiss = () => {\n  const button = document.querySelector('#cookiebanner a.c-button');\n  if (visible(button) && norm(button.textContent) === 'ok') { button.click(); return true; }\n  for (const host of document.querySelectorAll('csm-cookie-consent, .csm-cmp-root')) {\n    const accept = [...(host.shadowRoot || host).querySelectorAll('button, a[role=\"button\"]')]\n      .find(el => visible(el) && /^(accept|accept all|allow all|ok|got it|agree|i agree)$/.test(norm(el.textContent)));\n    if (accept) { accept.click(); return true; }\n  }\n  const popupClose = [...document.querySelectorAll('button.klaviyo-close-form')].find(visible);\n  if (popupClose) { popupClose.click(); return true; }\n  return false;\n};\ndo {\n  if (dismiss()) return true;\n  if (Date.now() >= deadline) return false;\n  await new Promise(resolve => setTimeout(resolve, 100));\n} while (true);\n",
-          "into": "travisCookiesAccepted"
+          "into": "travisCookiesAccepted",
+          "statusText": "Closing cookie and sign-up popups"
         }
       },
       {
@@ -891,7 +930,8 @@
           "selector": "[data-scrolls-travis-dialog=\"active\"] input[name=\"address1\"]",
           "value": "{{vars.travisFields.address1}}",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling the entry form"
         }
       },
       {
@@ -903,7 +943,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst timeoutMs = 0;\nconst deadline = Date.now() + timeoutMs;\nconst dismiss = () => {\n  const button = document.querySelector('#cookiebanner a.c-button');\n  if (visible(button) && norm(button.textContent) === 'ok') { button.click(); return true; }\n  for (const host of document.querySelectorAll('csm-cookie-consent, .csm-cmp-root')) {\n    const accept = [...(host.shadowRoot || host).querySelectorAll('button, a[role=\"button\"]')]\n      .find(el => visible(el) && /^(accept|accept all|allow all|ok|got it|agree|i agree)$/.test(norm(el.textContent)));\n    if (accept) { accept.click(); return true; }\n  }\n  const popupClose = [...document.querySelectorAll('button.klaviyo-close-form')].find(visible);\n  if (popupClose) { popupClose.click(); return true; }\n  return false;\n};\ndo {\n  if (dismiss()) return true;\n  if (Date.now() >= deadline) return false;\n  await new Promise(resolve => setTimeout(resolve, 100));\n} while (true);\n",
-          "into": "travisCookiesAccepted"
+          "into": "travisCookiesAccepted",
+          "statusText": "Closing cookie and sign-up popups"
         }
       },
       {
@@ -917,7 +958,8 @@
           "selector": "[data-scrolls-travis-dialog=\"active\"] input[name=\"address2\"]",
           "value": "{{vars.travisFields.address2}}",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling the entry form"
         }
       },
       {
@@ -929,7 +971,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst timeoutMs = 0;\nconst deadline = Date.now() + timeoutMs;\nconst dismiss = () => {\n  const button = document.querySelector('#cookiebanner a.c-button');\n  if (visible(button) && norm(button.textContent) === 'ok') { button.click(); return true; }\n  for (const host of document.querySelectorAll('csm-cookie-consent, .csm-cmp-root')) {\n    const accept = [...(host.shadowRoot || host).querySelectorAll('button, a[role=\"button\"]')]\n      .find(el => visible(el) && /^(accept|accept all|allow all|ok|got it|agree|i agree)$/.test(norm(el.textContent)));\n    if (accept) { accept.click(); return true; }\n  }\n  const popupClose = [...document.querySelectorAll('button.klaviyo-close-form')].find(visible);\n  if (popupClose) { popupClose.click(); return true; }\n  return false;\n};\ndo {\n  if (dismiss()) return true;\n  if (Date.now() >= deadline) return false;\n  await new Promise(resolve => setTimeout(resolve, 100));\n} while (true);\n",
-          "into": "travisCookiesAccepted"
+          "into": "travisCookiesAccepted",
+          "statusText": "Closing cookie and sign-up popups"
         }
       },
       {
@@ -943,7 +986,8 @@
           "selector": "[data-scrolls-travis-dialog=\"active\"] input[name=\"city\"]",
           "value": "{{vars.travisFields.city}}",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling the entry form"
         }
       },
       {
@@ -955,7 +999,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst fields = {{vars.travisFields}};\nfor (const name of ['state', 'zip']) {\n  const el = dialog()?.querySelector('[name=\"' + name + '\"]');\n  if (!visible(el)) continue;\n  if (!String(fields[name]).trim()) throw new Error('Fill the profile shipping field: ' + name);\n  if (el.tagName === 'SELECT') {\n    const option = [...el.options].find(o => !o.disabled && o.value && (norm(o.value) === norm(fields[name]) || norm(o.textContent) === norm(fields[name])));\n    if (!option) throw new Error('Shipping ' + name + ' does not match an available option.');\n    el.value = option.value;\n  } else el.value = fields[name];\n  el.dispatchEvent(new Event('input', { bubbles: true }));\n  el.dispatchEvent(new Event('change', { bubbles: true }));\n}\nreturn true;\n",
-          "into": "travisRegionalReady"
+          "into": "travisRegionalReady",
+          "statusText": "Filling the entry form"
         }
       },
       {
@@ -967,7 +1012,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst fields = {{vars.travisFields}};\nfor (const name of ['first_name', 'last_name', 'email', 'phone', 'address1', 'address2', 'city', 'country', 'state', 'zip']) {\n  const el = dialog()?.querySelector('[name=\"' + name + '\"]');\n  if (['state', 'zip'].includes(name) && el && !visible(el)) continue;\n  if (!el || !visible(el)) throw new Error('Shipping form field is missing or hidden: ' + name);\n  const actual = name === 'phone' ? el.value.replace(/\\D/g, '') : norm(el.value);\n  const expected = name === 'phone' ? String(fields[name]).replace(/\\D/g, '') : norm(fields[name]);\n  const selectedText = el.tagName === 'SELECT' ? norm(el.selectedOptions[0]?.textContent) : '';\n  if (actual !== expected && !(el.tagName === 'SELECT' && el.value && selectedText === expected)) throw new Error('Shipping form field was not filled correctly: ' + name);\n}\nreturn true;\n",
-          "into": "travisFieldsReady"
+          "into": "travisFieldsReady",
+          "statusText": "Filling the entry form"
         }
       },
       {
@@ -993,7 +1039,8 @@
           "frameSelector": "[data-scrolls-travis-dialog=\"active\"] .superswipe-turnstile iframe",
           "provider": "auto",
           "timeoutMs": 180000,
-          "into": "travisTurnstile"
+          "into": "travisTurnstile",
+          "statusText": "Solving the Turnstile captcha"
         }
       },
       {
@@ -1005,7 +1052,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst timeoutMs = 0;\nconst deadline = Date.now() + timeoutMs;\nconst dismiss = () => {\n  const button = document.querySelector('#cookiebanner a.c-button');\n  if (visible(button) && norm(button.textContent) === 'ok') { button.click(); return true; }\n  for (const host of document.querySelectorAll('csm-cookie-consent, .csm-cmp-root')) {\n    const accept = [...(host.shadowRoot || host).querySelectorAll('button, a[role=\"button\"]')]\n      .find(el => visible(el) && /^(accept|accept all|allow all|ok|got it|agree|i agree)$/.test(norm(el.textContent)));\n    if (accept) { accept.click(); return true; }\n  }\n  const popupClose = [...document.querySelectorAll('button.klaviyo-close-form')].find(visible);\n  if (popupClose) { popupClose.click(); return true; }\n  return false;\n};\ndo {\n  if (dismiss()) return true;\n  if (Date.now() >= deadline) return false;\n  await new Promise(resolve => setTimeout(resolve, 100));\n} while (true);\n",
-          "into": "travisCookiesAccepted"
+          "into": "travisCookiesAccepted",
+          "statusText": "Closing cookie and sign-up popups"
         }
       },
       {
@@ -1018,7 +1066,8 @@
         "config": {
           "selector": "[data-scrolls-travis-dialog=\"active\"] .superswipe-entry-submit",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Submitting and confirming the entry"
         }
       },
       {
@@ -1031,7 +1080,8 @@
         "config": {
           "selector": "[data-scrolls-travis-dialog=\"active\"] .superswipe-entry-success:not([hidden]), [data-scrolls-travis-dialog=\"active\"] .superswipe-message.is-visible.is-error",
           "state": "visible",
-          "timeoutMs": 45000
+          "timeoutMs": 45000,
+          "statusText": "Submitting and confirming the entry"
         }
       },
       {
@@ -1042,8 +1092,9 @@
           "y": 8960
         },
         "config": {
-          "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst modal = dialog();\nconst product = {{vars.travisProduct}};\nif (!visible(modal) || norm(modal.querySelector('.superswipe-product')?.textContent) !== norm(product.title)) throw new Error('Entry confirmation belongs to an unexpected dialog.');\nconst error = modal.querySelector('.superswipe-message.is-visible.is-error');\nif (visible(error)) throw new Error('Entry rejected by the site: ' + error.textContent.trim());\nconst success = modal.querySelector('.superswipe-entry-success');\nif (!visible(success) || !/you['’]re entered/i.test(success.textContent || '')) throw new Error('The site has not confirmed entry.');\nconst fields = {{vars.travisFields}};\nconst actual = modal.querySelector('input[name=\"email\"]')?.value?.trim();\nif (!actual) throw new Error('The confirmed entry has no email address.');\nconst selected = product.selection === 'chip' ? modal.querySelector('.superswipe-size-chip[aria-checked=\"true\"]')?.dataset.variantId :\n  product.selection === 'options' ? modal.querySelector('select.superswipe-size')?.value : product.variantId;\nif (selected !== product.variantId) throw new Error('Size changed during entry; review the confirmation manually.');\nreturn { email: actual, status: 'entered', site: product.site, releaseId: product.releaseId, variantId: product.variantId, size: product.size };\n",
-          "into": "travisOutcome"
+          "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst modal = dialog();\nconst product = {{vars.travisProduct}};\nif (!visible(modal) || norm(modal.querySelector('.superswipe-product')?.textContent) !== norm(product.title)) throw new Error('Entry confirmation belongs to an unexpected dialog.');\nconst error = modal.querySelector('.superswipe-message.is-visible.is-error');\nif (visible(error)) throw new Error('Entry rejected by the site: ' + error.textContent.trim());\nconst success = modal.querySelector('.superswipe-entry-success');\nif (!visible(success) || !/you['’]re entered/i.test(success.textContent || '')) throw new Error('The site has not confirmed entry.');\nconst fields = {{vars.travisFields}};\nconst actual = modal.querySelector('input[name=\"email\"]')?.value?.trim();\nif (!actual) throw new Error('The confirmed entry has no email address.');\nconst selected = product.selection === 'chip' ? modal.querySelector('.superswipe-size-chip[aria-checked=\"true\"]')?.dataset.variantId :\n  product.selection === 'options' ? modal.querySelector('select.superswipe-size')?.value : product.variantId;\nif (selected !== product.variantId) throw new Error('Size changed during entry; review the confirmation manually.');\nreturn { email: actual, status: 'entered', site: product.site, releaseId: product.releaseId, variantId: product.variantId, size: product.size,\n  summary: 'Entered ' + product.title + ' · size ' + product.size };\n",
+          "into": "travisOutcome",
+          "statusText": "Submitting and confirming the entry"
         }
       },
       {
@@ -1086,7 +1137,8 @@
         "config": {
           "source": "{{inputs.cardSource}}",
           "cardId": "{{inputs.cardId}}",
-          "into": "travisCard"
+          "into": "travisCard",
+          "statusText": "Loading the card"
         }
       },
       {
@@ -1115,7 +1167,8 @@
         },
         "config": {
           "script": "\nconst meta = {{vars.travisCardMeta}};\nconst fields = {{vars.travisFields}};\nconst settings = {{vars.travisSettings}};\n// An app older than 1.10.53 ignores source \"address\" and returns the Key Vault card instead.\nif ((settings.cardSource || 'address') === 'address' && meta.source !== 'address') throw new Error('Address-record cards need Scrolls 1.10.53 or newer. Update Scrolls, or choose Key Vault card.');\nconst month = String(meta.expMonth ?? '').padStart(2, '0'), year = String(meta.expYear ?? '').slice(-2);\nif (!/^(0[1-9]|1[0-2])$/.test(month) || !/^\\d{2}$/.test(year)) throw new Error('The Key Vault card has no valid expiry date.');\nconst name = String(meta.name || '').trim() || (fields.first_name + ' ' + fields.last_name).trim();\n// Shopify's national phone field: drop the +1 prefix for US and Canada.\nlet phone = String(fields.phone).trim();\nconst digits = phone.replace(/\\D/g, '');\nif (['US', 'CA'].includes(fields.country) && /^1\\d{10}$/.test(digits)) phone = digits.slice(1);\nelse if (['US', 'CA'].includes(fields.country) && /^\\d{10}$/.test(digits)) phone = digits;\nreturn { expiry: month + ' / ' + year, name, phone };\n",
-          "into": "travisCardFields"
+          "into": "travisCardFields",
+          "statusText": "Entering the card"
         }
       },
       {
@@ -1140,7 +1193,8 @@
         "config": {
           "selector": "#checkout-pay-button",
           "state": "attached",
-          "timeoutMs": 5400000
+          "timeoutMs": 5400000,
+          "statusText": "Waiting in the checkout queue (up to 90 min)"
         }
       },
       {
@@ -1153,7 +1207,8 @@
         "config": {
           "selector": "input#email",
           "state": "visible",
-          "timeoutMs": 60000
+          "timeoutMs": 60000,
+          "statusText": "Filling checkout"
         }
       },
       {
@@ -1165,7 +1220,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst product = {{vars.travisProduct}};\nif (location.hostname.replace(/^www\\./, '') !== product.site || !/\\/checkouts?\\//.test(location.pathname)) throw new Error('Unexpected checkout page: ' + location.hostname + location.pathname);\nconst text = norm(document.body.innerText);\nif (!text.includes(norm(product.title))) throw new Error('The checkout cart does not show the selected draw product.');\nconst due = document.body.innerText.match(/Due today\\s*(?:[A-Z]{3})?\\s*[^0-9\\s]?\\s*([0-9][0-9.,]*)/i);\nif (!due || Number(due[1].replace(/,/g, '')) !== 0) throw new Error('Checkout does not show $0.00 due today; stopped before entering payment details.');\nreturn true;\n",
-          "into": "travisCheckoutReady"
+          "into": "travisCheckoutReady",
+          "statusText": "Filling checkout"
         }
       },
       {
@@ -1191,7 +1247,8 @@
           "selector": "input#email",
           "value": "{{vars.travisFields.email}}",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling checkout"
         }
       },
       {
@@ -1204,7 +1261,8 @@
         "config": {
           "selector": "select[name=\"countryCode\"]",
           "value": "{{vars.travisFields.country}}",
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling checkout"
         }
       },
       {
@@ -1218,7 +1276,8 @@
           "selector": "input[name=\"firstName\"]:not([id^=\"autofill_\"])",
           "value": "{{vars.travisFields.first_name}}",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling checkout"
         }
       },
       {
@@ -1232,7 +1291,8 @@
           "selector": "input[name=\"lastName\"]:not([id^=\"autofill_\"])",
           "value": "{{vars.travisFields.last_name}}",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling checkout"
         }
       },
       {
@@ -1246,7 +1306,8 @@
           "selector": "input[name=\"address1\"]:not([id^=\"autofill_\"])",
           "value": "{{vars.travisFields.address1}}",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling checkout"
         }
       },
       {
@@ -1260,7 +1321,8 @@
           "selector": "input[name=\"address1\"]:not([id^=\"autofill_\"])",
           "key": "Escape",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling checkout"
         }
       },
       {
@@ -1274,7 +1336,8 @@
           "selector": "input[name=\"address2\"]:not([id^=\"autofill_\"])",
           "value": "{{vars.travisFields.address2}}",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling checkout"
         }
       },
       {
@@ -1288,7 +1351,8 @@
           "selector": "input[name=\"city\"]:not([id^=\"autofill_\"])",
           "value": "{{vars.travisFields.city}}",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling checkout"
         }
       },
       {
@@ -1300,7 +1364,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst fields = {{vars.travisFields}};\nconst setValue = (el, value) => {\n  const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;\n  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);\n  el.dispatchEvent(new Event('input', { bubbles: true }));\n  el.dispatchEvent(new Event('change', { bubbles: true }));\n  el.dispatchEvent(new Event('blur', { bubbles: true }));\n};\nconst zone = document.querySelector('select[name=\"zone\"], input[name=\"zone\"]:not([id^=\"autofill_\"])');\nif (visible(zone)) {\n  if (!String(fields.state).trim()) throw new Error('Fill the profile shipping field: state');\n  if (zone.tagName === 'SELECT') {\n    const option = [...zone.options].find(o => !o.disabled && o.value && (norm(o.value) === norm(fields.state) || norm(o.textContent) === norm(fields.state)));\n    if (!option) throw new Error('Shipping state does not match an available option.');\n    setValue(zone, option.value);\n  } else setValue(zone, fields.state);\n}\nconst zip = document.querySelector('input[name=\"postalCode\"]:not([id^=\"autofill_\"])');\nif (visible(zip)) {\n  if (!String(fields.zip).trim()) throw new Error('Fill the profile shipping field: zip');\n  setValue(zip, fields.zip);\n}\nreturn true;\n",
-          "into": "travisCheckoutRegional"
+          "into": "travisCheckoutRegional",
+          "statusText": "Filling checkout"
         }
       },
       {
@@ -1314,7 +1379,8 @@
           "selector": "input[name=\"phone\"]:not([id^=\"autofill_\"])",
           "value": "{{vars.travisCardFields.phone}}",
           "instant": true,
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Filling checkout"
         }
       },
       {
@@ -1326,7 +1392,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst fields = {{vars.travisFields}};\nconst card = {{vars.travisCardFields}};\nconst value = name => document.querySelector('[name=\"' + name + '\"]:not([id^=\"autofill_\"])');\nconst expected = { email: fields.email, firstName: fields.first_name, lastName: fields.last_name, address1: fields.address1, address2: fields.address2, city: fields.city, countryCode: fields.country };\nfor (const [name, want] of Object.entries(expected)) {\n  const el = value(name);\n  if (!el || (!visible(el) && name !== 'address2')) throw new Error('Checkout field is missing or hidden: ' + name);\n  if (visible(el) && norm(el.value) !== norm(want)) throw new Error('Checkout field was not filled correctly: ' + name);\n}\nconst phone = value('phone');\nif (visible(phone) && phone.value.replace(/\\D/g, '').slice(-10) !== String(card.phone).replace(/\\D/g, '').slice(-10)) throw new Error('Checkout field was not filled correctly: phone');\nreturn true;\n",
-          "into": "travisCheckoutFields"
+          "into": "travisCheckoutFields",
+          "statusText": "Filling checkout"
         }
       },
       {
@@ -1338,7 +1405,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst deadline = Date.now() + 45000;\nwhile (Date.now() < deadline) {\n  const text = document.body.innerText;\n  if (/no shipping (rates|options|methods)|can.t ship to|doesn.t ship to|isn.t available for/i.test(text)) throw new Error('The store has no shipping option for this address.');\n  if (!/Enter your shipping address to view available shipping methods|Getting available shipping rates|Calculating/i.test(text)) return true;\n  await new Promise(resolve => setTimeout(resolve, 500));\n}\nthrow new Error('Shipping options did not load for this address.');\n",
-          "into": "travisShippingReady"
+          "into": "travisShippingReady",
+          "statusText": "Filling checkout"
         }
       },
       {
@@ -1350,7 +1418,8 @@
         },
         "config": {
           "script": "\nconst tile = document.querySelector('#payment-tiles-creditCards');\nif (tile && !tile.checked) tile.click();\nif (tile && !tile.checked) throw new Error('Could not choose credit card payment.');\nreturn true;\n",
-          "into": "travisCardTile"
+          "into": "travisCardTile",
+          "statusText": "Entering the card"
         }
       },
       {
@@ -1375,7 +1444,8 @@
         "config": {
           "selector": "iframe[name^=\"card-fields-number-\"] >> internal:control=enter-frame >> input[name=\"number\"]",
           "state": "visible",
-          "timeoutMs": 60000
+          "timeoutMs": 60000,
+          "statusText": "Entering the card"
         }
       },
       {
@@ -1388,7 +1458,8 @@
         "config": {
           "selector": "iframe[name^=\"card-fields-number-\"] >> internal:control=enter-frame >> input[name=\"number\"]",
           "value": "{{vars.travisCard.number}}",
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Entering the card"
         }
       },
       {
@@ -1401,7 +1472,8 @@
         "config": {
           "selector": "iframe[name^=\"card-fields-expiry-\"] >> internal:control=enter-frame >> input[name=\"expiry\"]",
           "value": "{{vars.travisCardFields.expiry}}",
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Entering the card"
         }
       },
       {
@@ -1414,7 +1486,8 @@
         "config": {
           "selector": "iframe[name^=\"card-fields-verification_value-\"] >> internal:control=enter-frame >> input[name=\"verification_value\"]",
           "value": "{{vars.travisCard.cvv}}",
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Entering the card"
         }
       },
       {
@@ -1427,7 +1500,8 @@
         "config": {
           "selector": "iframe[name^=\"card-fields-name-\"] >> internal:control=enter-frame >> input[name=\"name\"]",
           "value": "{{vars.travisCardFields.name}}",
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Entering the card"
         }
       },
       {
@@ -1439,7 +1513,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst due = document.body.innerText.match(/Due today\\s*(?:[A-Z]{3})?\\s*[^0-9\\s]?\\s*([0-9][0-9.,]*)/i);\nif (!due || Number(due[1].replace(/,/g, '')) !== 0) throw new Error('Checkout no longer shows $0.00 due today; stopped before paying.');\nconst errors = [...document.querySelectorAll('[id^=\"error-for-\"]')].filter(visible).map(el => el.textContent.trim()).filter(Boolean);\nif (errors.length) throw new Error('Checkout rejected a field: ' + errors.join('; '));\nconst pay = document.querySelector('#checkout-pay-button');\nif (!visible(pay) || pay.disabled) throw new Error('The checkout pay button is not available.');\nconst later = document.body.innerText.match(/Due [A-Z][a-z]{2} \\d{1,2}, \\d{4}\\s*([^\\n]+)/);\nreturn { dueToday: 0, dueLater: later ? later[0].replace(/\\s+/g, ' ').trim() : '' };\n",
-          "into": "travisCheckoutDue"
+          "into": "travisCheckoutDue",
+          "statusText": "Placing the $0 card-on-file order"
         }
       },
       {
@@ -1463,7 +1538,8 @@
         },
         "config": {
           "selector": "#checkout-pay-button",
-          "timeoutMs": 30000
+          "timeoutMs": 30000,
+          "statusText": "Placing the $0 card-on-file order"
         }
       },
       {
@@ -1476,7 +1552,8 @@
         "config": {
           "selector": "h1:has-text(\"Thank you\"), h2:has-text(\"Thank you\"), [id^=\"error-for-\"]:visible, [role=\"alert\"]:visible:not(:empty)",
           "state": "visible",
-          "timeoutMs": 180000
+          "timeoutMs": 180000,
+          "statusText": "Placing the $0 card-on-file order"
         }
       },
       {
@@ -1487,8 +1564,9 @@
           "y": 13720
         },
         "config": {
-          "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst product = {{vars.travisProduct}};\nconst fields = {{vars.travisFields}};\nconst due = {{vars.travisCheckoutDue}};\nconst heading = [...document.querySelectorAll('h1, h2')].find(el => visible(el) && /thank you/i.test(el.textContent));\nif (!/thank[-_]you/i.test(location.pathname) && !heading) {\n  const errors = [...document.querySelectorAll('[id^=\"error-for-\"], [role=\"alert\"]')].filter(visible).map(el => el.textContent.trim()).filter(Boolean);\n  throw new Error('Checkout was not completed: ' + (errors.join('; ') || 'no confirmation page'));\n}\nconst text = document.body.innerText;\nconst confirmation = (text.match(/Confirmation\\s*#?\\s*([A-Z0-9-]{4,})/i) || text.match(/Order\\s*#\\s*([A-Z0-9-]+)/i) || [])[1] || '';\nreturn { email: fields.email, status: 'entered', site: product.site, releaseId: product.releaseId, variantId: product.variantId, size: product.size,\n  entry: 'card-on-file', confirmation, dueLater: due.dueLater };\n",
-          "into": "travisOutcome"
+          "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst product = {{vars.travisProduct}};\nconst fields = {{vars.travisFields}};\nconst due = {{vars.travisCheckoutDue}};\nconst heading = [...document.querySelectorAll('h1, h2')].find(el => visible(el) && /thank you/i.test(el.textContent));\nif (!/thank[-_]you/i.test(location.pathname) && !heading) {\n  const errors = [...document.querySelectorAll('[id^=\"error-for-\"], [role=\"alert\"]')].filter(visible).map(el => el.textContent.trim()).filter(Boolean);\n  throw new Error('Checkout was not completed: ' + (errors.join('; ') || 'no confirmation page'));\n}\nconst text = document.body.innerText;\nconst confirmation = (text.match(/Confirmation\\s*#?\\s*([A-Z0-9-]{4,})/i) || text.match(/Order\\s*#\\s*([A-Z0-9-]+)/i) || [])[1] || '';\nreturn { email: fields.email, status: 'entered', site: product.site, releaseId: product.releaseId, variantId: product.variantId, size: product.size,\n  entry: 'card-on-file', confirmation, dueLater: due.dueLater,\n  summary: 'Entered ' + product.title + ' · size ' + product.size + ' · card on file' + (confirmation ? ' · #' + confirmation : '') };\n",
+          "into": "travisOutcome",
+          "statusText": "Placing the $0 card-on-file order"
         }
       },
       {
@@ -1530,7 +1608,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst settings = {{vars.travisSettings}};\nconst sizes = [\"3.5\",\"4\",\"4.5\",\"5\",\"5.5\",\"6\",\"6.5\",\"7\",\"7.5\",\"8\",\"8.5\",\"9\",\"9.5\",\"10\",\"10.5\",\"11\",\"11.5\",\"12\",\"12.5\",\"13\",\"14\",\"15\",\"16\",\"17\",\"18\",\"XS\",\"S\",\"M\",\"L\",\"XL\",\"XXL\",\"XXXL\"];\nconst shoeSizes = [\"3.5\",\"4\",\"4.5\",\"5\",\"5.5\",\"6\",\"6.5\",\"7\",\"7.5\",\"8\",\"8.5\",\"9\",\"9.5\",\"10\",\"10.5\",\"11\",\"11.5\",\"12\",\"12.5\",\"13\",\"14\",\"15\",\"16\",\"17\",\"18\"];\nconst site = location.hostname.replace(/^www\\./, '');\nconst layout = site === 'cactusplantfleamarket.com' ? 'cpfm' : 'travis';\nconst store = layout === 'cpfm' ? 'Cactus Plant Flea Market' : 'Travis Scott';\nconst parse = text => { try { return JSON.parse(text || '{}'); } catch { return null; } };\nlet draws;\nif (layout === 'travis') {\n  draws = [...document.querySelectorAll(\".RaffleMulti__item.js-raffle[data-raffle-id]\")].filter(visible).map(card => {\n    const title = card.querySelector('.js-product-title')?.textContent.trim() || '';\n    const colorway = card.querySelector('.js-add-description p')?.textContent.trim() || '';\n    return { card, title, colorway, label: colorway ? title + ' — ' + colorway : title, releaseId: card.dataset.raffleId,\n      config: parse(card.querySelector('[data-raffle-data]')?.textContent) };\n  }).filter(draw => draw.title);\n} else {\n  // The theme may render a draw twice (grid and mobile layouts); keep one per draw id, visible first.\n  const byId = new Map();\n  for (const card of document.querySelectorAll(\"script.raffle-data\")) {\n    if (!card.nextElementSibling?.classList.contains('raffle-trigger')) continue;\n    const config = parse(card.textContent);\n    const title = String(config?.product?.title || '').trim();\n    if (!config?.rafId || !title) continue;\n    const shown = visible(card.nextElementSibling);\n    const prior = byId.get(config.rafId);\n    if (prior && (prior.shown || !shown)) continue;\n    // Titles end with the colorway in brackets, e.g. NIKE CPFM AIR FLEA 1 (BARLEY).\n    const colorway = (title.match(/\\(([^()]+)\\)\\s*$/) || [])[1] || '';\n    byId.set(config.rafId, { card, title, colorway, label: title, releaseId: config.rafId, config, shown });\n  }\n  draws = [...byId.values()];\n}\nconst wanted = norm(settings.product);\n// A blank title picks the only open draw; closed draws on the page are ignored.\nconst matches = wanted ? draws.filter(draw => [draw.title, draw.colorway, draw.label].some(label => label && norm(label) === wanted))\n  : draws.filter(draw => layout === 'travis' || draw.config?.raffleStatus === 'open');\nif (matches.length !== 1)\n  throw new Error('Choose one ' + store + ' draw by its exact title' + (layout === 'travis' ? ' and colorway' : ' or colorway') + '. Draws on this page: ' + (draws.map(draw => draw.label).join(', ') || 'none'));\nconst { card, label, releaseId, config } = matches[0];\nif (!config) throw new Error('The selected ' + store + ' draw has unreadable draw data.');\nif (config.rafId !== releaseId || config.raffleStatus !== 'open')\n  throw new Error('The selected ' + store + ' draw is closed or unavailable.');\n// The storefront treats a missing raffleUsOnly as U.S.-only.\nconst usOnly = config.raffleUsOnly !== false;\nconst countries = String(config.raffleCountries || '').split(/[\\s,]+/).map(code => code.toUpperCase());\nif (layout === 'travis' ? (config.raffleHideExtraFields !== true || config.raffleUsOnly !== true) : !(usOnly || countries.includes('US')))\n  throw new Error('This ' + store + ' draw does not use the supported U.S. form.');\nconst needsAddress = layout === 'cpfm' && config.raffleHideExtraFields !== true;\nlet submitUrl;\ntry { submitUrl = new URL(config.raffleSubmitUrl); } catch {}\nif (submitUrl?.protocol !== 'https:' || !/^[a-z0-9]+\\.execute-api\\.[a-z0-9-]+\\.amazonaws\\.com$/.test(submitUrl.hostname) || submitUrl.username || submitUrl.password)\n  throw new Error('The selected ' + store + ' draw submits to an unrecognized address; not entering.');\nconst siteKey = String(config.raffleCaptchaTurnstileKey || '0x4AAAAAAABM6dKVzpGE1ibP');\nif (!/^0x[A-Za-z0-9_-]+$/.test(siteKey)) throw new Error('The selected ' + store + ' draw has no valid verification key.');\nif (layout === 'travis') {\n  const status = card.querySelector('[data-signup-status]');\n  if (!status) throw new Error('This draw is missing its signup status.');\n  if (norm(status.textContent)) throw new Error('This draw already shows a signup status.');\n}\n// The site's form offers every variant title as a size (one variant: no picker); the products are placeholders.\nconst canonical = value => {\n  const text = String(value ?? '').trim().toUpperCase().replace(/\\s+/g, ' ');\n  const words = { 'X-SMALL': 'XS', 'XSMALL': 'XS', 'EXTRA SMALL': 'XS', 'SMALL': 'S', 'MEDIUM': 'M', 'LARGE': 'L',\n    'X-LARGE': 'XL', 'XLARGE': 'XL', 'EXTRA LARGE': 'XL', 'XX-LARGE': 'XXL', 'XXLARGE': 'XXL', '2XL': 'XXL', '2X': 'XXL',\n    'XXX-LARGE': 'XXXL', 'XXXLARGE': 'XXXL', '3XL': 'XXXL', '3X': 'XXXL' };\n  if (words[text]) return words[text];\n  const shoe = text.match(/^(?:US ?)?(\\d{1,2}(?:\\.5)?)(?: ?US)?$/);\n  return shoe ? String(Number(shoe[1])) : text;\n};\nconst offered = (config.product?.variants || []).map(variant => String(variant.public_title || 'One Size'));\nlet size;\nif (offered.length === 1) size = offered[0];\nelse {\n  const mode = settings.sizeMode || 'Single size';\n  const lower = sizes.indexOf(String(settings.sizeMinimum));\n  const upper = sizes.indexOf(String(settings.sizeMaximum));\n  const eligible = offered.filter(label => {\n    const index = sizes.indexOf(canonical(label));\n    if (index < 0) return false;\n    if (mode === 'Random') return true;\n    if (mode === 'Single size') return sizes[index] === String(settings.size);\n    return index >= lower && index <= upper;\n  });\n  if (!eligible.length) throw new Error('No sizes match the selection. Available: ' + (offered.join(', ') || 'none'));\n  size = eligible[Math.floor(Math.random() * eligible.length)];\n}\nconst addresses = Array.isArray(settings.addresses) ? settings.addresses : [];\nconst address = addresses.find(item => item.isDefault) || addresses[0] || {};\nconst identity = settings.identity || {};\nconst phone = String(address.phone || identity.phone || '').replace(/\\D/g, '').replace(/^1(?=\\d{10}$)/, '');\nconst fields = {\n  email: String(identity.email || '').trim(),\n  firstName: String(address.firstName || identity.firstName || '').trim(),\n  lastName: String(address.lastName || identity.lastName || '').trim(),\n};\n// Same checks as the storefront form: names of at least two characters, an email and a 10-digit U.S. number.\nif (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(fields.email) || fields.firstName.length < 2 || fields.lastName.length < 2 || !/^[2-9]\\d{2}[2-9]\\d{6}$/.test(phone))\n  throw new Error('The draw requires a first and last name (2+ characters), a valid email and a valid 10-digit U.S. phone number.');\nlet shipping;\nif (needsAddress) {\n  const regions = [[\"Alabama\",\"AL\"],[\"Alaska\",\"AK\"],[\"Arizona\",\"AZ\"],[\"Arkansas\",\"AR\"],[\"California\",\"CA\"],[\"Colorado\",\"CO\"],[\"Connecticut\",\"CT\"],[\"Delaware\",\"DE\"],[\"District of Columbia\",\"DC\"],[\"Florida\",\"FL\"],[\"Georgia\",\"GA\"],[\"Hawaii\",\"HI\"],[\"Idaho\",\"ID\"],[\"Illinois\",\"IL\"],[\"Indiana\",\"IN\"],[\"Iowa\",\"IA\"],[\"Kansas\",\"KS\"],[\"Kentucky\",\"KY\"],[\"Louisiana\",\"LA\"],[\"Maine\",\"ME\"],[\"Maryland\",\"MD\"],[\"Massachusetts\",\"MA\"],[\"Michigan\",\"MI\"],[\"Minnesota\",\"MN\"],[\"Mississippi\",\"MS\"],[\"Missouri\",\"MO\"],[\"Montana\",\"MT\"],[\"Nebraska\",\"NE\"],[\"Nevada\",\"NV\"],[\"New Hampshire\",\"NH\"],[\"New Jersey\",\"NJ\"],[\"New Mexico\",\"NM\"],[\"New York\",\"NY\"],[\"North Carolina\",\"NC\"],[\"North Dakota\",\"ND\"],[\"Ohio\",\"OH\"],[\"Oklahoma\",\"OK\"],[\"Oregon\",\"OR\"],[\"Pennsylvania\",\"PA\"],[\"Puerto Rico\",\"PR\"],[\"Rhode Island\",\"RI\"],[\"South Carolina\",\"SC\"],[\"South Dakota\",\"SD\"],[\"Tennessee\",\"TN\"],[\"Texas\",\"TX\"],[\"Utah\",\"UT\"],[\"Vermont\",\"VT\"],[\"Virginia\",\"VA\"],[\"Washington\",\"WA\"],[\"West Virginia\",\"WV\"],[\"Wisconsin\",\"WI\"],[\"Wyoming\",\"WY\"],[\"Armed Forces Americas\",\"AA\"],[\"Armed Forces Europe\",\"AE\"],[\"Armed Forces Pacific\",\"AP\"],[\"American Samoa\",\"AS\"],[\"Federated States of Micronesia\",\"FM\"],[\"Guam\",\"GU\"],[\"Marshall Islands\",\"MH\"],[\"Northern Mariana Islands\",\"MP\"],[\"Palau\",\"PW\"],[\"U.S. Virgin Islands\",\"VI\"],[\"U.S. Minor Outlying Islands\",\"UM\"]];\n  const state = String(address.state || '').trim();\n  const region = regions.find(([name, code]) => norm(code) === norm(state) || norm(name) === norm(state));\n  const country = String(address.country || '').trim().toUpperCase();\n  const zip = String(address.postalCode || '').trim();\n  shipping = { address1: String(address.street1 || '').trim(), city: String(address.city || '').trim(), region: region ? region[1] : '', zip,\n    address2: String(address.street2 || '').trim() };\n  // The form checks: address and city of 3+ characters, a U.S. state and a ZIP code.\n  if (!addresses.length) throw new Error('Add a U.S. shipping address to this profile; ' + store + ' draws ask for one.');\n  if (country && !['US', 'USA', 'UNITED STATES'].includes(country)) throw new Error(store + ' draws ship to U.S. addresses only; this profile ships to ' + country + '.');\n  if (shipping.address1.length < 3 || shipping.city.length < 3) throw new Error('The profile shipping address needs a street address and city of 3+ characters.');\n  if (!region) throw new Error('The profile shipping state is not a U.S. state: ' + (state || 'blank') + '.');\n  if (!/^\\d{5}(-\\d{4})?$/.test(zip)) throw new Error('The profile shipping ZIP code is not a valid U.S. ZIP code: ' + (zip || 'blank') + '.');\n}\nconst enterAll = settings.enterAllDraws === true || settings.enterAllDraws === 'true';\nconst offersAll = config.raffleShowEnterNextRaffle === true || config.showEnterNextRaffleCheckbox === true;\nif (enterAll && !offersAll)\n  throw new Error('This draw does not offer entering the other draws; turn off Enter all draws.');\nfor (const draw of document.querySelectorAll('[data-scrolls-shopify-draw]')) draw.removeAttribute('data-scrolls-shopify-draw');\ncard.setAttribute('data-scrolls-shopify-draw', 'active');\ncard.setAttribute('data-scrolls-raffle-id', releaseId);\nreturn {\n  layout, site, label: enterAll ? label + ' (+ other open draws)' : label, releaseId, submitUrl: submitUrl.href, siteKey, size,\n  // CPFM leaves the option out of the request unless the draw shows it.\n  enterNextRaffle: layout === 'travis' || offersAll ? enterAll : undefined,\n  smsTerms: layout === 'cpfm' && config.raffleShowSmsTerms === true, shipping,\n  // Travis Scott sends +1 602-555-0123 (captured); the CPFM form formats a typed number as (602) 555-0123.\n  fields: { ...fields, tel: layout === 'travis' ? '+1 ' + phone.slice(0, 3) + '-' + phone.slice(3, 6) + '-' + phone.slice(6)\n    : '(' + phone.slice(0, 3) + ') ' + phone.slice(3, 6) + '-' + phone.slice(6) },\n};\n",
-          "into": "travisShopifyDraw"
+          "into": "travisShopifyDraw",
+          "statusText": "Choosing the draw and size"
         }
       },
       {
@@ -1554,7 +1633,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst draw = {{vars.travisShopifyDraw}};\ndocument.querySelector(\"#scrolls-shopify-turnstile\")?.remove();\nconst box = document.createElement('div');\nbox.id = \"scrolls-shopify-turnstile\";\nbox.style.cssText = 'position:fixed;top:16px;left:16px;z-index:2147483647;padding:8px;background:#fff;border-radius:6px;box-shadow:0 2px 12px rgba(0,0,0,.4)';\nconst widget = document.createElement('div');\nwidget.className = 'cf-turnstile';\nwidget.dataset.sitekey = draw.siteKey;\nwidget.dataset.theme = 'light';\nbox.append(widget);\ndocument.body.append(box);\nif (document.querySelector('script[src*=\"challenges.cloudflare.com/turnstile/\"]'))\n  throw new Error('The storefront already loaded its own verification; reload the page and run again.');\nconst script = document.createElement('script');\nscript.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';\nscript.async = true;\ndocument.head.append(script);\nreturn true;\n",
-          "into": "travisShopifyTurnstile"
+          "into": "travisShopifyTurnstile",
+          "statusText": "Loading Cloudflare verification"
         }
       },
       {
@@ -1567,7 +1647,8 @@
         "config": {
           "selector": "#scrolls-shopify-turnstile input[name=\"cf-turnstile-response\"][value]:not([value=\"\"])",
           "timeoutMs": 20000,
-          "into": "travisShopifyAutoPassed"
+          "into": "travisShopifyAutoPassed",
+          "statusText": "Waiting for Cloudflare verification"
         }
       },
       {
@@ -1591,7 +1672,8 @@
         },
         "config": {
           "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst widget = document.querySelector(\"#scrolls-shopify-turnstile .cf-turnstile\");\nconst rect = widget?.getBoundingClientRect();\nif (!rect || rect.width < 40 || rect.height < 20) throw new Error('Cloudflare verification did not load on the storefront. Check the proxy and run again.');\nreturn { x: Math.round(rect.left + 28 + Math.random() * 6), y: Math.round(rect.top + rect.height / 2 + (Math.random() * 6 - 3)) };\n",
-          "into": "travisShopifyCheckbox"
+          "into": "travisShopifyCheckbox",
+          "statusText": "Clicking the Cloudflare check"
         }
       },
       {
@@ -1615,7 +1697,8 @@
         },
         "config": {
           "x": "{{vars.travisShopifyCheckbox.x}}",
-          "y": "{{vars.travisShopifyCheckbox.y}}"
+          "y": "{{vars.travisShopifyCheckbox.y}}",
+          "statusText": "Clicking the Cloudflare check"
         }
       },
       {
@@ -1628,7 +1711,8 @@
         "config": {
           "selector": "#scrolls-shopify-turnstile input[name=\"cf-turnstile-response\"][value]:not([value=\"\"])",
           "state": "attached",
-          "timeoutMs": 90000
+          "timeoutMs": 90000,
+          "statusText": "Waiting for Cloudflare verification"
         }
       },
       {
@@ -1639,8 +1723,9 @@
           "y": 15400
         },
         "config": {
-          "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst draw = {{vars.travisShopifyDraw}};\nconst box = document.querySelector(\"#scrolls-shopify-turnstile\");\nconst card = document.querySelector(\"[data-scrolls-shopify-draw=\\\"active\\\"]\");\nif (!box || card?.dataset.scrollsRaffleId !== draw.releaseId) throw new Error('The storefront page changed before submitting; run again.');\nconst settle = async () => {\n  for (let i = 0; i < 300 && box.dataset.scrollsState === 'sending'; i++) await new Promise(resolve => setTimeout(resolve, 100));\n  if (box.dataset.scrollsState !== 'done') throw new Error('The entry request did not finish; check the inbox before running this profile again.');\n  return JSON.parse(box.dataset.scrollsResult);\n};\nlet result;\nif (box.dataset.scrollsState) result = await settle();\nelse {\n  const token = box.querySelector('input[name=\"cf-turnstile-response\"]')?.value || '';\n  if (token.length < 10) throw new Error('Cloudflare verification returned no token.');\n  box.dataset.scrollsState = 'sending';\n  try {\n    // Matches the storefront: SHA-256 of the reversed UTC minute (YYYY-MM-DDTHH:MM).\n    const minute = new Date().toISOString().substring(0, 16).split('').reverse().join('');\n    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(minute));\n    const ref = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');\n    const contact = { id: draw.releaseId, firstName: draw.fields.firstName, lastName: draw.fields.lastName, email: draw.fields.email, countryCode: 'US',\n      tel: draw.fields.tel, size: draw.size };\n    let body;\n    if (draw.layout === 'travis') body = { ...contact, agreeTerms: true, enterNextRaffle: draw.enterNextRaffle, captcha: token, ref };\n    else {\n      // Same fields and order as the CPFM form; optional parts are left out exactly as the form does.\n      body = { ...contact };\n      if (draw.shipping) {\n        const { address2, ...address } = draw.shipping;\n        body.address = address2 ? { ...address, address2 } : address;\n      }\n      body.captcha = token;\n      body.agreeTerms = true;\n      if (draw.smsTerms) body.agreeSmsTerms = true;\n      if (typeof draw.enterNextRaffle === 'boolean') body.enterNextRaffle = draw.enterNextRaffle;\n      body.ref = ref;\n    }\n    const response = await fetch(draw.submitUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });\n    const text = await response.text();\n    let message = '';\n    try { message = String(JSON.parse(text)?.message || ''); } catch {}\n    result = { status: response.status, ok: response.ok, message: message.slice(0, 200) };\n  } catch (error) {\n    result = { status: 0, ok: false, message: String(error?.message || error).slice(0, 200) };\n  }\n  box.dataset.scrollsResult = JSON.stringify(result);\n  box.dataset.scrollsState = 'done';\n}\n// Turnstile tokens are single-use. Keep the marker (hidden) so a retried call reads the result.\nbox.querySelector('.cf-turnstile')?.remove();\nbox.style.display = 'none';\nif (!result.ok) throw new Error('The storefront rejected the entry (' + (result.status ? 'HTTP ' + result.status : 'network error') + (result.message ? ': ' + result.message : '') + ').');\n// Travis Scott confirms with {\"message\":\"success\"}. The CPFM form only checks for a 2xx reply; accept one with no message or \"success\".\nif (draw.layout === 'travis' ? result.message.toLowerCase() !== 'success' : !['', 'success'].includes(result.message.toLowerCase()))\n  throw new Error('The storefront did not confirm the entry' + (result.message ? ': ' + result.message : '.'));\nreturn { email: draw.fields.email, status: 'entered', site: draw.site, releaseId: draw.releaseId, size: draw.size, entry: 'signup', enterNextRaffle: !!draw.enterNextRaffle };\n",
-          "into": "travisOutcome"
+          "script": "\nconst visible = el => !!el && !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';\nconst norm = value => String(value || '').trim().replace(/[\\u2018\\u2019\\u0060\\u00b4]/g, \"'\").replace(/[\\u201c\\u201d]/g, '\"').replace(/\\s+/g, ' ').toLowerCase();\nconst dialog = () => document.querySelector('[data-scrolls-travis-dialog=\"active\"]');\n\nconst draw = {{vars.travisShopifyDraw}};\nconst box = document.querySelector(\"#scrolls-shopify-turnstile\");\nconst card = document.querySelector(\"[data-scrolls-shopify-draw=\\\"active\\\"]\");\nif (!box || card?.dataset.scrollsRaffleId !== draw.releaseId) throw new Error('The storefront page changed before submitting; run again.');\nconst settle = async () => {\n  for (let i = 0; i < 300 && box.dataset.scrollsState === 'sending'; i++) await new Promise(resolve => setTimeout(resolve, 100));\n  if (box.dataset.scrollsState !== 'done') throw new Error('The entry request did not finish; check the inbox before running this profile again.');\n  return JSON.parse(box.dataset.scrollsResult);\n};\nlet result;\nif (box.dataset.scrollsState) result = await settle();\nelse {\n  const token = box.querySelector('input[name=\"cf-turnstile-response\"]')?.value || '';\n  if (token.length < 10) throw new Error('Cloudflare verification returned no token.');\n  box.dataset.scrollsState = 'sending';\n  try {\n    // Matches the storefront: SHA-256 of the reversed UTC minute (YYYY-MM-DDTHH:MM).\n    const minute = new Date().toISOString().substring(0, 16).split('').reverse().join('');\n    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(minute));\n    const ref = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');\n    const contact = { id: draw.releaseId, firstName: draw.fields.firstName, lastName: draw.fields.lastName, email: draw.fields.email, countryCode: 'US',\n      tel: draw.fields.tel, size: draw.size };\n    let body;\n    if (draw.layout === 'travis') body = { ...contact, agreeTerms: true, enterNextRaffle: draw.enterNextRaffle, captcha: token, ref };\n    else {\n      // Same fields and order as the CPFM form; optional parts are left out exactly as the form does.\n      body = { ...contact };\n      if (draw.shipping) {\n        const { address2, ...address } = draw.shipping;\n        body.address = address2 ? { ...address, address2 } : address;\n      }\n      body.captcha = token;\n      body.agreeTerms = true;\n      if (draw.smsTerms) body.agreeSmsTerms = true;\n      if (typeof draw.enterNextRaffle === 'boolean') body.enterNextRaffle = draw.enterNextRaffle;\n      body.ref = ref;\n    }\n    const response = await fetch(draw.submitUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });\n    const text = await response.text();\n    let message = '';\n    try { message = String(JSON.parse(text)?.message || ''); } catch {}\n    result = { status: response.status, ok: response.ok, message: message.slice(0, 200) };\n  } catch (error) {\n    result = { status: 0, ok: false, message: String(error?.message || error).slice(0, 200) };\n  }\n  box.dataset.scrollsResult = JSON.stringify(result);\n  box.dataset.scrollsState = 'done';\n}\n// Turnstile tokens are single-use. Keep the marker (hidden) so a retried call reads the result.\nbox.querySelector('.cf-turnstile')?.remove();\nbox.style.display = 'none';\nif (!result.ok) throw new Error('The storefront rejected the entry (' + (result.status ? 'HTTP ' + result.status : 'network error') + (result.message ? ': ' + result.message : '') + ').');\n// Travis Scott confirms with {\"message\":\"success\"}. The CPFM form only checks for a 2xx reply; accept one with no message or \"success\".\nif (draw.layout === 'travis' ? result.message.toLowerCase() !== 'success' : !['', 'success'].includes(result.message.toLowerCase()))\n  throw new Error('The storefront did not confirm the entry' + (result.message ? ': ' + result.message : '.'));\nreturn { email: draw.fields.email, status: 'entered', site: draw.site, releaseId: draw.releaseId, size: draw.size, entry: 'signup', enterNextRaffle: !!draw.enterNextRaffle,\n  summary: 'Entered ' + draw.label + ' · size ' + draw.size };\n",
+          "into": "travisOutcome",
+          "statusText": "Sending the entry"
         }
       },
       {
@@ -2377,6 +2462,15 @@
             "generated"
           ]
         },
+        "email": {
+          "sources": [
+            "identity",
+            "list",
+            "catchall"
+          ],
+          "defaultSource": "identity",
+          "domains": true
+        },
         "network": {
           "proxy": "optional"
         },
@@ -2394,7 +2488,7 @@
         "default": 1,
         "max": 20
       },
-      "runCount": "identity",
+      "runCount": "identity-paired-with-email",
       "inputs": [
         {
           "id": "url",
@@ -2622,11 +2716,6 @@
           }
         }
       ]
-    },
-    "author": {
-      "name": "Scrolls",
-      "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
-      "signature": "8orxvLct135YtkP51o1rQ7dkbL5z8eG+qMbVHMUXCGGg0+fQA+Zfu6kSw7m33s9ia6qB2jaRvOrZpuqKUcReCQ=="
     }
   }
 }

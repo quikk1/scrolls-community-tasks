@@ -324,6 +324,7 @@ async function main() {
           assert.equal(recorded[0].productLabel, cpfmTitle + (options.enterAllDraws ? ' (+ other open draws)' : ''));
           assert.equal(recorded[0].site, 'cactusplantfleamarket.com');
           assert.equal(recorded[0].metadata.releaseId, 'cpfm-barley');
+          assert.equal(vars.get('_result').summary, 'Entered ' + recorded[0].productLabel + ' · size ' + recorded[0].metadata.size);
           assert.ok((options.expectedSizes || ['10.5']).includes(recorded[0].metadata.size));
           assert.ok(!JSON.stringify([...vars.values(), recorded]).includes('fixture-turnstile-token'), 'the token must not reach graph variables or inventory');
           assert.equal(shopifySubmissions.length, 1);
@@ -353,6 +354,7 @@ async function main() {
           assert.equal(recorded[0].site, 'shop.travisscott.com');
           assert.equal(recorded[0].email, 'jane@example.com');
           assert.equal(recorded[0].metadata.releaseId, 'fixture-white');
+          assert.equal(vars.get('_result').summary, 'Entered ' + recorded[0].productLabel + ' · size ' + recorded[0].metadata.size);
           assert.ok((options.expectedSizes || ['10.5']).includes(recorded[0].metadata.size));
           assert.equal(vars.get('_result').status, 'entered');
           assert.ok(!JSON.stringify([...vars.values(), recorded]).includes('fixture-turnstile-token'), 'the token must not reach graph variables or inventory');

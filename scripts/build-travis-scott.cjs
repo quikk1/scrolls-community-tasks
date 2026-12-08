@@ -373,7 +373,8 @@ if (!actual) throw new Error('The confirmed entry has no email address.');
 const selected = product.selection === 'chip' ? modal.querySelector('.superswipe-size-chip[aria-checked="true"]')?.dataset.variantId :
   product.selection === 'options' ? modal.querySelector('select.superswipe-size')?.value : product.variantId;
 if (selected !== product.variantId) throw new Error('Size changed during entry; review the confirmation manually.');
-return { email: actual, status: 'entered', site: product.site, releaseId: product.releaseId, variantId: product.variantId, size: product.size };
+return { email: actual, status: 'entered', site: product.site, releaseId: product.releaseId, variantId: product.variantId, size: product.size,
+  summary: 'Entered ' + product.title + ' · size ' + product.size };
 `, 'travisOutcome');
 node('n_save_entry', 'inventory.record', { site: '{{vars.travisProduct.site}}', productLabel: '{{vars.travisProduct.title}}', status: 'entered', email: '{{vars.travisOutcome.email}}', productUrl: '{{inputs.url}}', cost: 0, currency: 'USD', metadata: '{{vars.travisOutcome}}', into: 'travisEntry' });
 node('n_result', 'setResult', { value: '{{vars.travisOutcome}}' });
@@ -514,7 +515,8 @@ if (!/thank[-_]you/i.test(location.pathname) && !heading) {
 const text = document.body.innerText;
 const confirmation = (text.match(/Confirmation\\s*#?\\s*([A-Z0-9-]{4,})/i) || text.match(/Order\\s*#\\s*([A-Z0-9-]+)/i) || [])[1] || '';
 return { email: fields.email, status: 'entered', site: product.site, releaseId: product.releaseId, variantId: product.variantId, size: product.size,
-  entry: 'card-on-file', confirmation, dueLater: due.dueLater };
+  entry: 'card-on-file', confirmation, dueLater: due.dueLater,
+  summary: 'Entered ' + product.title + ' · size ' + product.size + ' · card on file' + (confirmation ? ' · #' + confirmation : '') };
 `, 'travisOutcome');
 node('n_co_save_entry', 'inventory.record', { site: '{{vars.travisProduct.site}}', productLabel: '{{vars.travisProduct.title}}', status: 'entered', email: '{{vars.travisOutcome.email}}', productUrl: '{{inputs.url}}', cost: 0, currency: 'USD', metadata: '{{vars.travisOutcome}}', into: 'travisEntry' });
 node('n_co_result', 'setResult', { value: '{{vars.travisOutcome}}' });
@@ -753,13 +755,34 @@ if (!result.ok) throw new Error('The storefront rejected the entry (' + (result.
 // Travis Scott confirms with {"message":"success"}. The CPFM form only checks for a 2xx reply; accept one with no message or "success".
 if (draw.layout === 'travis' ? result.message.toLowerCase() !== 'success' : !['', 'success'].includes(result.message.toLowerCase()))
   throw new Error('The storefront did not confirm the entry' + (result.message ? ': ' + result.message : '.'));
-return { email: draw.fields.email, status: 'entered', site: draw.site, releaseId: draw.releaseId, size: draw.size, entry: 'signup', enterNextRaffle: !!draw.enterNextRaffle };
+return { email: draw.fields.email, status: 'entered', site: draw.site, releaseId: draw.releaseId, size: draw.size, entry: 'signup', enterNextRaffle: !!draw.enterNextRaffle,
+  summary: 'Entered ' + draw.label + ' · size ' + draw.size };
 `, 'travisOutcome', { linked: false });
 edge('n_shopify_token_branch', 'true', 'n_shopify_submit');
 edge('n_shopify_token_wait', 'next', 'n_shopify_submit');
 node('n_shopify_save_entry', 'inventory.record', { site: '{{vars.travisOutcome.site}}', productLabel: '{{vars.travisShopifyDraw.label}}', status: 'entered', email: '{{vars.travisOutcome.email}}', productUrl: '{{inputs.url}}', cost: 0, currency: 'USD', metadata: '{{vars.travisOutcome}}', into: 'travisEntry' });
 node('n_shopify_result', 'setResult', { value: '{{vars.travisOutcome}}' });
 
+// Plain status lines for the Runs table (the app otherwise shows the raw selector or script).
+const STATUS = [
+  [/^n_preflight$/, 'Checking the run settings'], [/^n_goto$/, 'Opening the store'], [/^n_store_open$/, 'Checking the store is open'],
+  [/^n_(wait_products|detect_layout)$/, 'Waiting for the draws to load'], [/^n_shipping_fields$/, 'Reading the profile details'],
+  [/^n_find_product$/, 'Finding the draw'], [/^n_wait_draw_ready$/, 'Waiting for the draw to open'],
+  [/^n_cookies_/, 'Closing cookie and sign-up popups'], [/^n_(open_draw|wait_dialog|bind_dialog)$/, 'Opening the draw'],
+  [/^n_(size|size_options|verify_size)$/, 'Choosing the size'], [/^n_(accept_terms|term_\d|verify_terms|wait_terms)$/, 'Accepting the draw terms'],
+  [/^n_(continue|wait_form)$/, 'Continuing to the entry form'], [/^n_solve_turnstile$/, 'Solving the Turnstile captcha'],
+  [/^n_(submit|wait_success|confirm)$/, 'Submitting and confirming the entry'],
+  [/^n_(country|phone_format|first_name|last_name|email|phone|address1|address2|city|regional_fields|verify_fields)$/, 'Filling the entry form'],
+  [/^n_co_card$/, 'Loading the card'], [/^n_co_wait_checkout$/, 'Waiting in the checkout queue (up to 90 min)'],
+  [/^n_co_card_/, 'Entering the card'], [/^n_co_(before_pay|pay|wait_result|confirm)$/, 'Placing the $0 card-on-file order'], [/^n_co_/, 'Filling checkout'],
+  [/^n_shopify_draw$/, 'Choosing the draw and size'], [/^n_shopify_turnstile$/, 'Loading Cloudflare verification'],
+  [/^n_shopify_token_(auto|wait)$/, 'Waiting for Cloudflare verification'], [/^n_shopify_checkbox/, 'Clicking the Cloudflare check'],
+  [/^n_shopify_submit$/, 'Sending the entry'],
+];
+for (const n of nodes) {
+  const hit = STATUS.find(([pattern]) => pattern.test(n.id));
+  if (hit && !['log', 'branch', 'setVar', 'dwell', 'noop', 'fail', 'setResult', 'inventory.record'].includes(n.kind)) n.config.statusText = hit[1];
+}
 const DESCRIPTION = 'Browser entry for SuperSwipe draws on shop.travisscott.com and victorvictor.com, and the Travis Scott and Cactus Plant Flea Market U.S. Shopify draws. Shopify draws: picks the colorway and size, passes Cloudflare verification on the storefront and submits the entry automatically with the profile name, email and U.S. phone (plus the U.S. shipping address on cactusplantfleamarket.com); records it only when the store confirms. SuperSwipe draws: fills shipping, solves Turnstile through Key Vault and submits; optional card-on-file checkout.';
 const URL_HINT = 'shop.travisscott.com, victorvictor.com or cactusplantfleamarket.com. A password-protected store fails until the draw is live.';
 const PRODUCT_HINT = 'Leave blank for a single draw. For Travis Scott Shopify draws with the same title, enter the exact colorway (for example WHITE) or Title — Colorway. On Cactus Plant Flea Market, the full title or the colorway in brackets (for example BARLEY).';
@@ -771,7 +794,7 @@ const CARD_SOURCES = [{ value: 'address', label: 'Address record card' }, { valu
 const sizeInput = (id, label, defaultValue, equals) => ({ id, type: 'select', label, default: defaultValue, options: INPUT_SIZES,
   visibleWhen: { input: 'sizeMode', equals }, requiredWhen: { input: 'sizeMode', equals } });
 const graph = {
-  schemaVersion: 1, version: '0.9.0', metadata: {
+  schemaVersion: 1, version: '0.9.1', metadata: {
     id: 'travis-scott-browser', name: 'SuperSwipe — Browser Entry', class: 'raffle', description: DESCRIPTION,
     tags: ['travis-scott', 'victor-victor', 'cactus-plant-flea-market', 'superswipe', 'browser', 'raffle'], inputs: [
       { id: 'url', label: 'Store / product URL', type: 'url', required: true, defaultValue: 'https://shop.travisscott.com/', hint: URL_HINT },
@@ -789,8 +812,10 @@ const graph = {
   runSchema: {
     schemaVersion: 1, kind: 'graph',
     module: { id: 'travis-scott-browser', name: 'SuperSwipe — Browser Entry', site: 'shop.travisscott.com', siteLabel: 'SuperSwipe', execution: 'browser' },
-    tabs: { identity: { kinds: ['saved', 'generated'] }, network: { proxy: 'optional' }, api: { captcha: [{ type: 'turnstile', mode: 'token', label: 'Turnstile solver' }] } },
-    threads: { default: 1, max: 20 }, runCount: 'identity',
+    tabs: { identity: { kinds: ['saved', 'generated'] },
+      // Default: each address record's own email. A list or catch-all pairs one email with each address.
+      email: { sources: ['identity', 'list', 'catchall'], defaultSource: 'identity', domains: true }, network: { proxy: 'optional' }, api: { captcha: [{ type: 'turnstile', mode: 'token', label: 'Turnstile solver' }] } },
+    threads: { default: 1, max: 20 }, runCount: 'identity-paired-with-email',
     inputs: [
       { id: 'url', type: 'url', label: 'Store / product URL', default: 'https://shop.travisscott.com/', required: true, hint: URL_HINT },
       { id: 'product', type: 'text', label: 'Exact product title', default: '', placeholder: 'Blank: the only draw on the page', hint: PRODUCT_HINT },
