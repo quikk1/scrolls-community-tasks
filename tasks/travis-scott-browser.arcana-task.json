@@ -2716,6 +2716,11 @@
           }
         }
       ]
+    },
+    "author": {
+      "name": "Scrolls",
+      "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
+      "signature": "kQb3eIkEEmoeAV3fZVI3fBPPr/m78yZqib3ongKiRdFfXoIbZbNmEaIYfxM+fOa+LR+nHpMLeBd4XWpq9UEaCg=="
     }
   }
 }
