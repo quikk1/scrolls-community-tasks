@@ -1,6 +1,6 @@
 {
   "format": "arcana-task/v1",
-  "exportedAt": "2026-12-05T14:19:16.639Z",
+  "exportedAt": "2026-12-18T15:28:53.928Z",
   "graph": {
     "schemaVersion": 1,
     "metadata": {
@@ -22,7 +22,7 @@
       "imap",
       "sms"
     ],
-    "version": "0.4.1",
+    "version": "0.4.2",
     "variables": [],
     "runSchema": {
       "schemaVersion": 1,
@@ -590,7 +590,7 @@
           "speed": "natural",
           "typos": false,
           "instant": false,
-          "timeoutMs": 120000,
+          "timeoutMs": 30000,
           "selector": "input[type=\"tel\"]",
           "value": "+{{phoneRent.phoneNational}}",
           "statusText": "Entering the rented phone number"
@@ -606,7 +606,7 @@
         "config": {
           "delayMs": 0,
           "force": false,
-          "timeoutMs": 120000,
+          "timeoutMs": 30000,
           "selector": "[data-bdd=\"asvd-submit-button\"]",
           "statusText": "Submitting the phone number"
         }
@@ -1945,8 +1945,8 @@
           "y": 592.551388134192
         },
         "config": {
-          "name": "phoneNumbersTried",
-          "value": 0
+          "name": "phoneStage",
+          "value": "rent"
         }
       },
       {
@@ -1983,7 +1983,7 @@
         },
         "config": {
           "into": "phoneOutcome",
-          "script": "const shown = (el) => !!el && el.getClientRects().length > 0;\nconst clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim();\nconst deadline = Date.now() + 15000;\nwhile (Date.now() < deadline) {\n  if (shown(document.querySelector(\"input#otp-input-input\")) || shown(document.querySelector('[data-bdd=\"asvd-verify-button\"]'))) return { refused: false };\n  const tel = Array.from(document.querySelectorAll('input[type=\"tel\"]')).find(shown);\n  if (tel) {\n    const scope = tel.closest('[role=\"dialog\"], form') || document.body;\n    const texts = [];\n    for (const id of (tel.getAttribute(\"aria-describedby\") || \"\").split(/\\s+/)) {\n      const el = id && document.getElementById(id);\n      if (shown(el) && clean(el.textContent)) texts.push(clean(el.textContent));\n    }\n    for (const el of scope.querySelectorAll('[role=\"alert\"], [aria-live=\"assertive\"], [id*=\"error\" i], [class*=\"error\" i], [data-bdd*=\"error\" i]')) {\n      if (shown(el) && !el.contains(tel) && clean(el.textContent)) texts.push(clean(el.textContent));\n    }\n    if (tel.getAttribute(\"aria-invalid\") === \"true\" || texts.length) {\n      return { refused: true, text: Array.from(new Set(texts)).join(\" | \").slice(0, 300) || \"the phone field was marked invalid\" };\n    }\n  }\n  await new Promise((r) => setTimeout(r, 250));\n}\nreturn { refused: false };",
+          "script": "const shown = (el) => !!el && el.getClientRects().length > 0;\nconst clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim();\n// Ticketmaster's SMS-send automation block, in any site language.\nconst AUTOMATED = /automa/i;\nconst ERRORS = '[role=\"alert\"], [aria-live=\"assertive\"], [id*=\"error\" i], [class*=\"error\" i], [data-bdd*=\"error\" i]';\nconst unique = (texts) => Array.from(new Set(texts)).join(\" | \").slice(0, 300);\nconst deadline = Date.now() + 15000;\nwhile (Date.now() < deadline) {\n  if (shown(document.querySelector(\"input#otp-input-input\")) || shown(document.querySelector('[data-bdd=\"asvd-verify-button\"]'))) return { refused: false };\n  // The block can take the phone field away, so it is looked for page-wide.\n  const flagged = Array.from(document.querySelectorAll(ERRORS)).filter(shown).map((el) => clean(el.textContent)).filter((t) => AUTOMATED.test(t));\n  if (flagged.length) return { refused: true, blocked: true, text: unique(flagged) };\n  const tel = Array.from(document.querySelectorAll('input[type=\"tel\"]')).find(shown);\n  if (tel) {\n    const scope = tel.closest('[role=\"dialog\"], form') || document.body;\n    const texts = [];\n    for (const id of (tel.getAttribute(\"aria-describedby\") || \"\").split(/\\s+/)) {\n      const el = id && document.getElementById(id);\n      if (shown(el) && clean(el.textContent)) texts.push(clean(el.textContent));\n    }\n    for (const el of scope.querySelectorAll(ERRORS)) {\n      if (shown(el) && !el.contains(tel) && clean(el.textContent)) texts.push(clean(el.textContent));\n    }\n    if (tel.getAttribute(\"aria-invalid\") === \"true\" || texts.length) {\n      return { refused: true, blocked: texts.some((t) => AUTOMATED.test(t)), text: unique(texts) || \"the phone field was marked invalid\" };\n    }\n  }\n  await new Promise((r) => setTimeout(r, 250));\n}\nreturn { refused: false };",
           "statusText": "Checking whether Ticketmaster accepted the phone number"
         }
       },
@@ -2283,6 +2283,283 @@
         },
         "config": {
           "ms": 1000
+        }
+      },
+      {
+        "id": "n_sms_init",
+        "kind": "setVar",
+        "position": {
+          "x": 220,
+          "y": 510
+        },
+        "config": {
+          "name": "phoneNumbersTried",
+          "value": 0
+        }
+      },
+      {
+        "id": "n_sms_init_refresh",
+        "kind": "setVar",
+        "position": {
+          "x": 400,
+          "y": 510
+        },
+        "config": {
+          "name": "phoneRefreshes",
+          "value": 0
+        }
+      },
+      {
+        "id": "n_sms_blocked_branch",
+        "kind": "branch",
+        "position": {
+          "x": 962.3898864218961,
+          "y": 923.9763443391807
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{phoneOutcome.blocked}}"
+        }
+      },
+      {
+        "id": "n_sms_blocked",
+        "kind": "fail",
+        "position": {
+          "x": 1142.389886421896,
+          "y": 923.9763443391807
+        },
+        "config": {
+          "message": "Ticketmaster flagged the browser as automated when sending the SMS code (not a problem with {{phoneRent.phone}}): {{phoneOutcome.text}}"
+        }
+      },
+      {
+        "id": "n_smsblk_kind",
+        "kind": "branch",
+        "position": {
+          "x": 60,
+          "y": 1060
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{LAST_ERROR}}",
+          "right": "flagged the browser as automated"
+        }
+      },
+      {
+        "id": "n_smsblk_room",
+        "kind": "branch",
+        "position": {
+          "x": 240,
+          "y": 1060
+        },
+        "config": {
+          "op": "<",
+          "left": "{{phoneRefreshes}}",
+          "right": 1
+        }
+      },
+      {
+        "id": "n_smsblk_giveup",
+        "kind": "log",
+        "position": {
+          "x": 240,
+          "y": 1170
+        },
+        "config": {
+          "level": "warn",
+          "message": "Ticketmaster still flags this browser as automated after refreshing the page; not renting more numbers for this account"
+        }
+      },
+      {
+        "id": "n_smsblk_log",
+        "kind": "log",
+        "position": {
+          "x": 420,
+          "y": 1060
+        },
+        "config": {
+          "level": "warn",
+          "message": "Ticketmaster flagged the browser as automated when sending the SMS code ({{phoneOutcome.text}}). The number was not the problem; refreshing the page once and trying again"
+        }
+      },
+      {
+        "id": "n_smsblk_count",
+        "kind": "math.incVar",
+        "position": {
+          "x": 600,
+          "y": 1060
+        },
+        "config": {
+          "name": "phoneRefreshes",
+          "current": "{{phoneRefreshes}}",
+          "by": 1
+        }
+      },
+      {
+        "id": "n_smsblk_reset",
+        "kind": "setVar",
+        "position": {
+          "x": 780,
+          "y": 1060
+        },
+        "config": {
+          "name": "smsFormBack",
+          "value": false
+        }
+      },
+      {
+        "id": "n_smsblk_tc",
+        "kind": "tryCatch",
+        "position": {
+          "x": 960,
+          "y": 1060
+        },
+        "config": {
+          "catchLog": "The phone form did not come back after refreshing the page",
+          "catchLevel": "warn"
+        }
+      },
+      {
+        "id": "n_smsblk_url",
+        "kind": "evaluate",
+        "position": {
+          "x": 960,
+          "y": 1170
+        },
+        "config": {
+          "into": "smsPageUrl",
+          "script": "return { href: location.href };"
+        }
+      },
+      {
+        "id": "n_smsblk_reload",
+        "kind": "goto",
+        "position": {
+          "x": 1140,
+          "y": 1170
+        },
+        "config": {
+          "url": "{{smsPageUrl.href}}",
+          "waitUntil": "domcontentloaded",
+          "timeoutMs": 60000,
+          "statusText": "Refreshing the page after Ticketmaster's automation warning"
+        }
+      },
+      {
+        "id": "n_smsblk_find",
+        "kind": "evaluate",
+        "position": {
+          "x": 1320,
+          "y": 1170
+        },
+        "config": {
+          "into": "smsAfterRefresh",
+          "statusText": "Waiting for the phone form after the refresh",
+          "script": "const shown = (el) => !!el && el.getClientRects().length > 0;\nconst deadline = Date.now() + 30000;\nwhile (Date.now() < deadline) {\n  if (Array.from(document.querySelectorAll('input[type=\"tel\"]')).some(shown)) return { kind: \"form\" };\n  if (shown(document.querySelector('[data-bdd=\"verify-phone-button\"]'))) return { kind: \"button\" };\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\" };"
+        }
+      },
+      {
+        "id": "n_smsblk_kind2",
+        "kind": "branch",
+        "position": {
+          "x": 1500,
+          "y": 1170
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{smsAfterRefresh.kind}}",
+          "right": "^button$"
+        }
+      },
+      {
+        "id": "n_smsblk_open",
+        "kind": "click",
+        "position": {
+          "x": 1680,
+          "y": 1280
+        },
+        "config": {
+          "delayMs": 0,
+          "force": false,
+          "timeoutMs": 15000,
+          "selector": "[data-bdd=\"verify-phone-button\"]",
+          "statusText": "Opening the phone step again"
+        }
+      },
+      {
+        "id": "n_smsblk_tel",
+        "kind": "elementExists",
+        "position": {
+          "x": 1680,
+          "y": 1170
+        },
+        "config": {
+          "selector": "input[type=\"tel\"]:visible",
+          "timeoutMs": 20000,
+          "into": "smsFormBack",
+          "statusText": "Checking the phone form is back"
+        }
+      },
+      {
+        "id": "n_smsblk_back",
+        "kind": "branch",
+        "position": {
+          "x": 1140,
+          "y": 1060
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{smsFormBack}}"
+        }
+      },
+      {
+        "id": "n_smsblk_gone",
+        "kind": "log",
+        "position": {
+          "x": 1140,
+          "y": 950
+        },
+        "config": {
+          "level": "warn",
+          "message": "The phone form did not come back after refreshing the page; keeping the account as unverified"
+        }
+      },
+      {
+        "id": "n_sms_form_check",
+        "kind": "elementExists",
+        "position": {
+          "x": 600,
+          "y": 830
+        },
+        "config": {
+          "selector": "input[type=\"tel\"]:visible:enabled",
+          "timeoutMs": 5000,
+          "into": "smsFormReady",
+          "statusText": "Checking the phone field is still there"
+        }
+      },
+      {
+        "id": "n_sms_form_branch",
+        "kind": "branch",
+        "position": {
+          "x": 600,
+          "y": 940
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{smsFormReady}}"
+        }
+      },
+      {
+        "id": "n_sms_form_gone",
+        "kind": "log",
+        "position": {
+          "x": 420,
+          "y": 940
+        },
+        "config": {
+          "level": "warn",
+          "message": "Ticketmaster no longer shows the phone field; not renting another number"
         }
       }
     ],
@@ -2864,12 +3141,6 @@
         "to": "n_pre_tc"
       },
       {
-        "id": "e_n_1m6xjm70_next",
-        "from": "n_1m6xjm70",
-        "fromPort": "next",
-        "to": "n_phone_menu_check"
-      },
-      {
         "id": "e_n_phone_menu_check_next",
         "from": "n_phone_menu_check",
         "fromPort": "next",
@@ -3062,12 +3333,6 @@
         "to": "n_sms_refused_branch"
       },
       {
-        "id": "e_n_sms_refused_branch_true",
-        "from": "n_sms_refused_branch",
-        "fromPort": "true",
-        "to": "n_sms_refused"
-      },
-      {
         "id": "e_n_sms_refused_branch_false",
         "from": "n_sms_refused_branch",
         "fromPort": "false",
@@ -3098,12 +3363,6 @@
         "to": "n_smsfinish"
       },
       {
-        "id": "e_n_sms_after_false",
-        "from": "n_sms_after",
-        "fromPort": "false",
-        "to": "n_sms_retry_kind"
-      },
-      {
         "id": "e_n_sms_retry_kind_true",
         "from": "n_sms_retry_kind",
         "fromPort": "true",
@@ -3126,12 +3385,6 @@
         "from": "n_sms_retry_room",
         "fromPort": "false",
         "to": "n_sms_keep"
-      },
-      {
-        "id": "e_n_sms_retry_log_next",
-        "from": "n_sms_retry_log",
-        "fromPort": "next",
-        "to": "n_t44xz7he"
       },
       {
         "id": "e_n_sms_keep_next",
@@ -3264,13 +3517,205 @@
         "from": "n_post_wait",
         "fromPort": "next",
         "to": "n_post_tc"
+      },
+      {
+        "id": "e_n_1m6xjm70_next_2",
+        "from": "n_1m6xjm70",
+        "fromPort": "next",
+        "to": "n_sms_init"
+      },
+      {
+        "id": "e_n_sms_init_next",
+        "from": "n_sms_init",
+        "fromPort": "next",
+        "to": "n_sms_init_refresh"
+      },
+      {
+        "id": "e_n_sms_init_refresh_next",
+        "from": "n_sms_init_refresh",
+        "fromPort": "next",
+        "to": "n_phone_menu_check"
+      },
+      {
+        "id": "e_n_sms_refused_branch_true_2",
+        "from": "n_sms_refused_branch",
+        "fromPort": "true",
+        "to": "n_sms_blocked_branch"
+      },
+      {
+        "id": "e_n_sms_blocked_branch_true",
+        "from": "n_sms_blocked_branch",
+        "fromPort": "true",
+        "to": "n_sms_blocked"
+      },
+      {
+        "id": "e_n_sms_blocked_branch_false",
+        "from": "n_sms_blocked_branch",
+        "fromPort": "false",
+        "to": "n_sms_refused"
+      },
+      {
+        "id": "e_n_sms_after_false_2",
+        "from": "n_sms_after",
+        "fromPort": "false",
+        "to": "n_smsblk_kind"
+      },
+      {
+        "id": "e_n_smsblk_kind_false",
+        "from": "n_smsblk_kind",
+        "fromPort": "false",
+        "to": "n_sms_retry_kind"
+      },
+      {
+        "id": "e_n_smsblk_kind_true",
+        "from": "n_smsblk_kind",
+        "fromPort": "true",
+        "to": "n_smsblk_room"
+      },
+      {
+        "id": "e_n_smsblk_room_false",
+        "from": "n_smsblk_room",
+        "fromPort": "false",
+        "to": "n_smsblk_giveup"
+      },
+      {
+        "id": "e_n_smsblk_giveup_next",
+        "from": "n_smsblk_giveup",
+        "fromPort": "next",
+        "to": "n_sms_keep"
+      },
+      {
+        "id": "e_n_smsblk_room_true",
+        "from": "n_smsblk_room",
+        "fromPort": "true",
+        "to": "n_smsblk_log"
+      },
+      {
+        "id": "e_n_smsblk_log_next",
+        "from": "n_smsblk_log",
+        "fromPort": "next",
+        "to": "n_smsblk_count"
+      },
+      {
+        "id": "e_n_smsblk_count_next",
+        "from": "n_smsblk_count",
+        "fromPort": "next",
+        "to": "n_smsblk_reset"
+      },
+      {
+        "id": "e_n_smsblk_reset_next",
+        "from": "n_smsblk_reset",
+        "fromPort": "next",
+        "to": "n_smsblk_tc"
+      },
+      {
+        "id": "e_n_smsblk_tc_loop",
+        "from": "n_smsblk_tc",
+        "fromPort": "loop",
+        "to": "n_smsblk_url"
+      },
+      {
+        "id": "e_n_smsblk_url_next",
+        "from": "n_smsblk_url",
+        "fromPort": "next",
+        "to": "n_smsblk_reload"
+      },
+      {
+        "id": "e_n_smsblk_reload_next",
+        "from": "n_smsblk_reload",
+        "fromPort": "next",
+        "to": "n_smsblk_find"
+      },
+      {
+        "id": "e_n_smsblk_find_next",
+        "from": "n_smsblk_find",
+        "fromPort": "next",
+        "to": "n_smsblk_kind2"
+      },
+      {
+        "id": "e_n_smsblk_kind2_true",
+        "from": "n_smsblk_kind2",
+        "fromPort": "true",
+        "to": "n_smsblk_open"
+      },
+      {
+        "id": "e_n_smsblk_kind2_false",
+        "from": "n_smsblk_kind2",
+        "fromPort": "false",
+        "to": "n_smsblk_tel"
+      },
+      {
+        "id": "e_n_smsblk_open_next",
+        "from": "n_smsblk_open",
+        "fromPort": "next",
+        "to": "n_smsblk_tel"
+      },
+      {
+        "id": "e_n_smsblk_tel_next",
+        "from": "n_smsblk_tel",
+        "fromPort": "next",
+        "to": "n_smsblk_tc"
+      },
+      {
+        "id": "e_n_smsblk_tc_exit",
+        "from": "n_smsblk_tc",
+        "fromPort": "exit",
+        "to": "n_smsblk_back"
+      },
+      {
+        "id": "e_n_smsblk_back_true",
+        "from": "n_smsblk_back",
+        "fromPort": "true",
+        "to": "n_phone_menu_check"
+      },
+      {
+        "id": "e_n_smsblk_back_false",
+        "from": "n_smsblk_back",
+        "fromPort": "false",
+        "to": "n_smsblk_gone"
+      },
+      {
+        "id": "e_n_smsblk_gone_next",
+        "from": "n_smsblk_gone",
+        "fromPort": "next",
+        "to": "n_sms_keep"
+      },
+      {
+        "id": "e_n_sms_retry_log_next_2",
+        "from": "n_sms_retry_log",
+        "fromPort": "next",
+        "to": "n_sms_form_check"
+      },
+      {
+        "id": "e_n_sms_form_check_next",
+        "from": "n_sms_form_check",
+        "fromPort": "next",
+        "to": "n_sms_form_branch"
+      },
+      {
+        "id": "e_n_sms_form_branch_true",
+        "from": "n_sms_form_branch",
+        "fromPort": "true",
+        "to": "n_t44xz7he"
+      },
+      {
+        "id": "e_n_sms_form_branch_false",
+        "from": "n_sms_form_branch",
+        "fromPort": "false",
+        "to": "n_sms_form_gone"
+      },
+      {
+        "id": "e_n_sms_form_gone_next",
+        "from": "n_sms_form_gone",
+        "fromPort": "next",
+        "to": "n_sms_keep"
       }
     ],
     "start": "n_1",
     "author": {
       "name": "Sete_",
       "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
-      "signature": "vgw/RuG1CtJDZSocQdXIX5Qs3yFr3CGaDf/2FAWMa1pcHtoR24vYBKppTM3YtDQ+936GyUnMfykVmwJpBBhWDg=="
+      "signature": "b3q/H9jccz43wQadPrKbBbz3phj9bBWmxCG4FrALu57Rsz2KDFlsjYfTVAcjJ7YoZzn0VloLuWiOrujj9RQ/CA=="
     }
   }
 }
