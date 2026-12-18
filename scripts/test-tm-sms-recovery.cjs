@@ -21,11 +21,13 @@ registerNode({ kind: 'sms.waitForCode', execute: async () => {
 registerNode({ kind: 'sms.cancel', execute: async () => { state.cancelled++; return {}; } });
 registerNode({ kind: 'sms.finish', execute: async () => { state.finished++; return {}; } });
 registerNode({ kind: 'accounts.save', execute: async ({ config, resolve }) => { state.saves.push(resolve(config)); return {}; } });
-const ids = new Set(['n_smswrap', 'n_sms_otp_ready', 'n_sms_wait_tc', 'n_npssvess', 'n_sms_resend_branch', 'n_sms_resend_log', 'n_sms_resend', 'n_sms_wait_retry', 'n_sms_wait_error', 'n_7gln5co0', 'n_smscancel', 'n_sms_evidence', 'n_smsfailcatch', 'n_smsfinish', 'n_sms_ok', 'n_sms_after', 'n_smsblk_kind', 'n_sms_retry_kind', 'n_sms_retry_room', 'n_sms_retry_log', 'n_sms_keep', 'n_sms_keep_log']);
+const ids = new Set(['n_smswrap', 'n_sms_otp_ready', 'n_sms_wait_tc', 'n_npssvess', 'n_sms_resend_branch', 'n_sms_resend_log', 'n_sms_resend', 'n_sms_wait_retry', 'n_sms_wait_error', 'n_cmp_scode_find', 'n_cmp_scode_branch', 'n_7gln5co0', 'n_smscancel', 'n_sms_evidence', 'n_smsfailcatch', 'n_smsfinish', 'n_sms_ok', 'n_sms_after', 'n_smsblk_kind', 'n_sms_retry_kind', 'n_sms_retry_room', 'n_sms_retry_log', 'n_sms_keep', 'n_sms_keep_log']);
 const graph = structuredClone(original);
 graph.start = 'n_smswrap';
 graph.nodes = graph.nodes.filter(node => ids.has(node.id));
 graph.nodes.find(node=>node.id==='n_7gln5co0').kind = 'noop';
+// The cookie-banner check before the SMS code (0.4.4) needs a real page.
+graph.nodes.find(node=>node.id==='n_cmp_scode_find').kind = 'noop';
 graph.edges = graph.edges.filter(edge=>ids.has(edge.from) && ids.has(edge.to));
 graph.edges.push({ id:'fixture_body', from:'n_smswrap', fromPort:'loop', to:'n_sms_otp_ready' }, { id:'fixture_done', from:'n_7gln5co0', fromPort:'next', to:'n_sms_ok' });
 (async () => {

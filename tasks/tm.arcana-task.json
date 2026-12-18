@@ -1,6 +1,6 @@
 {
   "format": "arcana-task/v1",
-  "exportedAt": "2026-12-18T16:00:57.287Z",
+  "exportedAt": "2026-12-18T16:32:18.978Z",
   "graph": {
     "schemaVersion": 1,
     "metadata": {
@@ -22,7 +22,7 @@
       "imap",
       "sms"
     ],
-    "version": "0.4.3",
+    "version": "0.4.4",
     "variables": [],
     "runSchema": {
       "schemaVersion": 1,
@@ -592,7 +592,7 @@
           "instant": false,
           "timeoutMs": 30000,
           "selector": "input[type=\"tel\"]",
-          "value": "+{{phoneRent.phoneNational}}",
+          "value": "{{phoneTyped.value}}",
           "statusText": "Entering the rented phone number"
         }
       },
@@ -2679,6 +2679,580 @@
           "left": "{{tmScreen.kind}}",
           "right": "^blocked$"
         }
+      },
+      {
+        "id": "n_cmp_email_find",
+        "kind": "evaluate",
+        "position": {
+          "x": 714.161804327166,
+          "y": 157.37967194051527
+        },
+        "config": {
+          "into": "cookieBanner",
+          "script": "const shown = (el) => {\n  if (!el || !el.getBoundingClientRect) return false;\n  const r = el.getBoundingClientRect(), s = getComputedStyle(el);\n  return r.width > 4 && r.height > 4 && s.visibility !== \"hidden\" && s.display !== \"none\" && Number(s.opacity) > 0.1;\n};\nconst clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim();\nconst all = [];\nconst walk = (root) => { for (const el of root.querySelectorAll(\"*\")) { all.push(el); if (el.shadowRoot) walk(el.shadowRoot); } };\nconst up = (el) => el.parentElement || (el.getRootNode && el.getRootNode().host) || null;\nconst pinned = (el) => [\"fixed\", \"sticky\"].includes(getComputedStyle(el).position);\nconst buttonsIn = (box) => {\n  const out = [];\n  const scan = (root) => { for (const el of root.querySelectorAll(\"*\")) { if ((el.tagName === \"BUTTON\" || el.getAttribute(\"role\") === \"button\") && shown(el)) out.push(el); if (el.shadowRoot) scan(el.shadowRoot); } };\n  scan(box);\n  return out;\n};\n// The banner: Ketch's root (#lanyard_root), a ketch.com link or the\n// \"Ketch\" logo text, inside a fixed panel that has its own buttons.\nconst find = () => {\n  all.length = 0;\n  walk(document);\n  const marks = all.filter((el) => el.id === \"lanyard_root\"\n    || (el.tagName === \"A\" && /ketch\\.com/i.test(el.getAttribute(\"href\") || \"\"))\n    || (el.childElementCount === 0 && /^Ketch$/i.test(clean(el.textContent)))\n    || /\\bketch\\b/i.test([el.getAttribute(\"aria-label\"), el.getAttribute(\"title\"), el.getAttribute(\"alt\")].join(\" \")));\n  for (const mark of marks) {\n    const boxes = [];\n    for (let el = mark, i = 0; el && el !== document.body && i < 25; el = up(el), i++) if (el.nodeType === 1 && pinned(el)) { boxes.push(el); break; }\n    if (mark.id === \"lanyard_root\") for (const el of mark.querySelectorAll(\"*\")) if (pinned(el)) boxes.push(el);\n    for (const box of boxes) {\n      const buttons = buttonsIn(box);\n      if (buttons.length) {\n        const b = buttons[0], r = b.getBoundingClientRect();\n        return { found: true, label: clean(b.innerText || b.getAttribute(\"aria-label\")) || \"first button\", x: Math.round(r.left + r.width * (0.3 + Math.random() * 0.4)), y: Math.round(r.top + r.height * (0.3 + Math.random() * 0.4)) };\n      }\n    }\n  }\n  return null;\n};\nconst deadline = Date.now() + 1000;\nwhile (true) {\n  const hit = find();\n  if (hit) return hit;\n  if (Date.now() > deadline) return { found: false };\n  await new Promise((r) => setTimeout(r, 250));\n}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_cmp_email_branch",
+        "kind": "branch",
+        "position": {
+          "x": 774.161804327166,
+          "y": 157.37967194051527
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{cookieBanner.found}}"
+        }
+      },
+      {
+        "id": "n_cmp_email_click",
+        "kind": "mouse.click",
+        "position": {
+          "x": 834.161804327166,
+          "y": 97.37967194051527
+        },
+        "config": {
+          "x": "{{cookieBanner.x}}",
+          "y": "{{cookieBanner.y}}",
+          "statusText": "Closing the cookie banner"
+        }
+      },
+      {
+        "id": "n_cmp_email_log",
+        "kind": "log",
+        "position": {
+          "x": 894.161804327166,
+          "y": 97.37967194051527
+        },
+        "config": {
+          "level": "info",
+          "message": "Closed the cookie banner (\"{{cookieBanner.label}}\")"
+        }
+      },
+      {
+        "id": "n_cmp_email_settle",
+        "kind": "dwell",
+        "position": {
+          "x": 954.161804327166,
+          "y": 97.37967194051527
+        },
+        "config": {
+          "ms": 800
+        }
+      },
+      {
+        "id": "n_cmp_signup_find",
+        "kind": "evaluate",
+        "position": {
+          "x": 1246.6382505365148,
+          "y": 245.3952982525936
+        },
+        "config": {
+          "into": "cookieBanner",
+          "script": "const shown = (el) => {\n  if (!el || !el.getBoundingClientRect) return false;\n  const r = el.getBoundingClientRect(), s = getComputedStyle(el);\n  return r.width > 4 && r.height > 4 && s.visibility !== \"hidden\" && s.display !== \"none\" && Number(s.opacity) > 0.1;\n};\nconst clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim();\nconst all = [];\nconst walk = (root) => { for (const el of root.querySelectorAll(\"*\")) { all.push(el); if (el.shadowRoot) walk(el.shadowRoot); } };\nconst up = (el) => el.parentElement || (el.getRootNode && el.getRootNode().host) || null;\nconst pinned = (el) => [\"fixed\", \"sticky\"].includes(getComputedStyle(el).position);\nconst buttonsIn = (box) => {\n  const out = [];\n  const scan = (root) => { for (const el of root.querySelectorAll(\"*\")) { if ((el.tagName === \"BUTTON\" || el.getAttribute(\"role\") === \"button\") && shown(el)) out.push(el); if (el.shadowRoot) scan(el.shadowRoot); } };\n  scan(box);\n  return out;\n};\n// The banner: Ketch's root (#lanyard_root), a ketch.com link or the\n// \"Ketch\" logo text, inside a fixed panel that has its own buttons.\nconst find = () => {\n  all.length = 0;\n  walk(document);\n  const marks = all.filter((el) => el.id === \"lanyard_root\"\n    || (el.tagName === \"A\" && /ketch\\.com/i.test(el.getAttribute(\"href\") || \"\"))\n    || (el.childElementCount === 0 && /^Ketch$/i.test(clean(el.textContent)))\n    || /\\bketch\\b/i.test([el.getAttribute(\"aria-label\"), el.getAttribute(\"title\"), el.getAttribute(\"alt\")].join(\" \")));\n  for (const mark of marks) {\n    const boxes = [];\n    for (let el = mark, i = 0; el && el !== document.body && i < 25; el = up(el), i++) if (el.nodeType === 1 && pinned(el)) { boxes.push(el); break; }\n    if (mark.id === \"lanyard_root\") for (const el of mark.querySelectorAll(\"*\")) if (pinned(el)) boxes.push(el);\n    for (const box of boxes) {\n      const buttons = buttonsIn(box);\n      if (buttons.length) {\n        const b = buttons[0], r = b.getBoundingClientRect();\n        return { found: true, label: clean(b.innerText || b.getAttribute(\"aria-label\")) || \"first button\", x: Math.round(r.left + r.width * (0.3 + Math.random() * 0.4)), y: Math.round(r.top + r.height * (0.3 + Math.random() * 0.4)) };\n      }\n    }\n  }\n  return null;\n};\nconst deadline = Date.now() + 1000;\nwhile (true) {\n  const hit = find();\n  if (hit) return hit;\n  if (Date.now() > deadline) return { found: false };\n  await new Promise((r) => setTimeout(r, 250));\n}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_cmp_signup_branch",
+        "kind": "branch",
+        "position": {
+          "x": 1306.6382505365148,
+          "y": 245.3952982525936
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{cookieBanner.found}}"
+        }
+      },
+      {
+        "id": "n_cmp_signup_click",
+        "kind": "mouse.click",
+        "position": {
+          "x": 1366.6382505365148,
+          "y": 185.3952982525936
+        },
+        "config": {
+          "x": "{{cookieBanner.x}}",
+          "y": "{{cookieBanner.y}}",
+          "statusText": "Closing the cookie banner"
+        }
+      },
+      {
+        "id": "n_cmp_signup_log",
+        "kind": "log",
+        "position": {
+          "x": 1426.6382505365148,
+          "y": 185.3952982525936
+        },
+        "config": {
+          "level": "info",
+          "message": "Closed the cookie banner (\"{{cookieBanner.label}}\")"
+        }
+      },
+      {
+        "id": "n_cmp_signup_settle",
+        "kind": "dwell",
+        "position": {
+          "x": 1486.6382505365148,
+          "y": 185.3952982525936
+        },
+        "config": {
+          "ms": 800
+        }
+      },
+      {
+        "id": "n_cmp_ecode_find",
+        "kind": "evaluate",
+        "position": {
+          "x": 548.5191389841776,
+          "y": 342.55138813419205
+        },
+        "config": {
+          "into": "cookieBanner",
+          "script": "const shown = (el) => {\n  if (!el || !el.getBoundingClientRect) return false;\n  const r = el.getBoundingClientRect(), s = getComputedStyle(el);\n  return r.width > 4 && r.height > 4 && s.visibility !== \"hidden\" && s.display !== \"none\" && Number(s.opacity) > 0.1;\n};\nconst clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim();\nconst all = [];\nconst walk = (root) => { for (const el of root.querySelectorAll(\"*\")) { all.push(el); if (el.shadowRoot) walk(el.shadowRoot); } };\nconst up = (el) => el.parentElement || (el.getRootNode && el.getRootNode().host) || null;\nconst pinned = (el) => [\"fixed\", \"sticky\"].includes(getComputedStyle(el).position);\nconst buttonsIn = (box) => {\n  const out = [];\n  const scan = (root) => { for (const el of root.querySelectorAll(\"*\")) { if ((el.tagName === \"BUTTON\" || el.getAttribute(\"role\") === \"button\") && shown(el)) out.push(el); if (el.shadowRoot) scan(el.shadowRoot); } };\n  scan(box);\n  return out;\n};\n// The banner: Ketch's root (#lanyard_root), a ketch.com link or the\n// \"Ketch\" logo text, inside a fixed panel that has its own buttons.\nconst find = () => {\n  all.length = 0;\n  walk(document);\n  const marks = all.filter((el) => el.id === \"lanyard_root\"\n    || (el.tagName === \"A\" && /ketch\\.com/i.test(el.getAttribute(\"href\") || \"\"))\n    || (el.childElementCount === 0 && /^Ketch$/i.test(clean(el.textContent)))\n    || /\\bketch\\b/i.test([el.getAttribute(\"aria-label\"), el.getAttribute(\"title\"), el.getAttribute(\"alt\")].join(\" \")));\n  for (const mark of marks) {\n    const boxes = [];\n    for (let el = mark, i = 0; el && el !== document.body && i < 25; el = up(el), i++) if (el.nodeType === 1 && pinned(el)) { boxes.push(el); break; }\n    if (mark.id === \"lanyard_root\") for (const el of mark.querySelectorAll(\"*\")) if (pinned(el)) boxes.push(el);\n    for (const box of boxes) {\n      const buttons = buttonsIn(box);\n      if (buttons.length) {\n        const b = buttons[0], r = b.getBoundingClientRect();\n        return { found: true, label: clean(b.innerText || b.getAttribute(\"aria-label\")) || \"first button\", x: Math.round(r.left + r.width * (0.3 + Math.random() * 0.4)), y: Math.round(r.top + r.height * (0.3 + Math.random() * 0.4)) };\n      }\n    }\n  }\n  return null;\n};\nconst deadline = Date.now() + 1000;\nwhile (true) {\n  const hit = find();\n  if (hit) return hit;\n  if (Date.now() > deadline) return { found: false };\n  await new Promise((r) => setTimeout(r, 250));\n}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_cmp_ecode_branch",
+        "kind": "branch",
+        "position": {
+          "x": 608.5191389841776,
+          "y": 342.55138813419205
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{cookieBanner.found}}"
+        }
+      },
+      {
+        "id": "n_cmp_ecode_click",
+        "kind": "mouse.click",
+        "position": {
+          "x": 668.5191389841776,
+          "y": 282.55138813419205
+        },
+        "config": {
+          "x": "{{cookieBanner.x}}",
+          "y": "{{cookieBanner.y}}",
+          "statusText": "Closing the cookie banner"
+        }
+      },
+      {
+        "id": "n_cmp_ecode_log",
+        "kind": "log",
+        "position": {
+          "x": 728.5191389841776,
+          "y": 282.55138813419205
+        },
+        "config": {
+          "level": "info",
+          "message": "Closed the cookie banner (\"{{cookieBanner.label}}\")"
+        }
+      },
+      {
+        "id": "n_cmp_ecode_settle",
+        "kind": "dwell",
+        "position": {
+          "x": 788.5191389841776,
+          "y": 282.55138813419205
+        },
+        "config": {
+          "ms": 800
+        }
+      },
+      {
+        "id": "n_cmp_esubmit_find",
+        "kind": "evaluate",
+        "position": {
+          "x": 722.5191389841776,
+          "y": 337.55138813419205
+        },
+        "config": {
+          "into": "cookieBanner",
+          "script": "const shown = (el) => {\n  if (!el || !el.getBoundingClientRect) return false;\n  const r = el.getBoundingClientRect(), s = getComputedStyle(el);\n  return r.width > 4 && r.height > 4 && s.visibility !== \"hidden\" && s.display !== \"none\" && Number(s.opacity) > 0.1;\n};\nconst clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim();\nconst all = [];\nconst walk = (root) => { for (const el of root.querySelectorAll(\"*\")) { all.push(el); if (el.shadowRoot) walk(el.shadowRoot); } };\nconst up = (el) => el.parentElement || (el.getRootNode && el.getRootNode().host) || null;\nconst pinned = (el) => [\"fixed\", \"sticky\"].includes(getComputedStyle(el).position);\nconst buttonsIn = (box) => {\n  const out = [];\n  const scan = (root) => { for (const el of root.querySelectorAll(\"*\")) { if ((el.tagName === \"BUTTON\" || el.getAttribute(\"role\") === \"button\") && shown(el)) out.push(el); if (el.shadowRoot) scan(el.shadowRoot); } };\n  scan(box);\n  return out;\n};\n// The banner: Ketch's root (#lanyard_root), a ketch.com link or the\n// \"Ketch\" logo text, inside a fixed panel that has its own buttons.\nconst find = () => {\n  all.length = 0;\n  walk(document);\n  const marks = all.filter((el) => el.id === \"lanyard_root\"\n    || (el.tagName === \"A\" && /ketch\\.com/i.test(el.getAttribute(\"href\") || \"\"))\n    || (el.childElementCount === 0 && /^Ketch$/i.test(clean(el.textContent)))\n    || /\\bketch\\b/i.test([el.getAttribute(\"aria-label\"), el.getAttribute(\"title\"), el.getAttribute(\"alt\")].join(\" \")));\n  for (const mark of marks) {\n    const boxes = [];\n    for (let el = mark, i = 0; el && el !== document.body && i < 25; el = up(el), i++) if (el.nodeType === 1 && pinned(el)) { boxes.push(el); break; }\n    if (mark.id === \"lanyard_root\") for (const el of mark.querySelectorAll(\"*\")) if (pinned(el)) boxes.push(el);\n    for (const box of boxes) {\n      const buttons = buttonsIn(box);\n      if (buttons.length) {\n        const b = buttons[0], r = b.getBoundingClientRect();\n        return { found: true, label: clean(b.innerText || b.getAttribute(\"aria-label\")) || \"first button\", x: Math.round(r.left + r.width * (0.3 + Math.random() * 0.4)), y: Math.round(r.top + r.height * (0.3 + Math.random() * 0.4)) };\n      }\n    }\n  }\n  return null;\n};\nconst deadline = Date.now() + 1000;\nwhile (true) {\n  const hit = find();\n  if (hit) return hit;\n  if (Date.now() > deadline) return { found: false };\n  await new Promise((r) => setTimeout(r, 250));\n}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_cmp_esubmit_branch",
+        "kind": "branch",
+        "position": {
+          "x": 782.5191389841776,
+          "y": 337.55138813419205
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{cookieBanner.found}}"
+        }
+      },
+      {
+        "id": "n_cmp_esubmit_click",
+        "kind": "mouse.click",
+        "position": {
+          "x": 842.5191389841776,
+          "y": 277.55138813419205
+        },
+        "config": {
+          "x": "{{cookieBanner.x}}",
+          "y": "{{cookieBanner.y}}",
+          "statusText": "Closing the cookie banner"
+        }
+      },
+      {
+        "id": "n_cmp_esubmit_log",
+        "kind": "log",
+        "position": {
+          "x": 902.5191389841776,
+          "y": 277.55138813419205
+        },
+        "config": {
+          "level": "info",
+          "message": "Closed the cookie banner (\"{{cookieBanner.label}}\")"
+        }
+      },
+      {
+        "id": "n_cmp_esubmit_settle",
+        "kind": "dwell",
+        "position": {
+          "x": 962.5191389841776,
+          "y": 277.55138813419205
+        },
+        "config": {
+          "ms": 800
+        }
+      },
+      {
+        "id": "n_cmp_phone_find",
+        "kind": "evaluate",
+        "position": {
+          "x": 340,
+          "y": 460
+        },
+        "config": {
+          "into": "cookieBanner",
+          "script": "const shown = (el) => {\n  if (!el || !el.getBoundingClientRect) return false;\n  const r = el.getBoundingClientRect(), s = getComputedStyle(el);\n  return r.width > 4 && r.height > 4 && s.visibility !== \"hidden\" && s.display !== \"none\" && Number(s.opacity) > 0.1;\n};\nconst clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim();\nconst all = [];\nconst walk = (root) => { for (const el of root.querySelectorAll(\"*\")) { all.push(el); if (el.shadowRoot) walk(el.shadowRoot); } };\nconst up = (el) => el.parentElement || (el.getRootNode && el.getRootNode().host) || null;\nconst pinned = (el) => [\"fixed\", \"sticky\"].includes(getComputedStyle(el).position);\nconst buttonsIn = (box) => {\n  const out = [];\n  const scan = (root) => { for (const el of root.querySelectorAll(\"*\")) { if ((el.tagName === \"BUTTON\" || el.getAttribute(\"role\") === \"button\") && shown(el)) out.push(el); if (el.shadowRoot) scan(el.shadowRoot); } };\n  scan(box);\n  return out;\n};\n// The banner: Ketch's root (#lanyard_root), a ketch.com link or the\n// \"Ketch\" logo text, inside a fixed panel that has its own buttons.\nconst find = () => {\n  all.length = 0;\n  walk(document);\n  const marks = all.filter((el) => el.id === \"lanyard_root\"\n    || (el.tagName === \"A\" && /ketch\\.com/i.test(el.getAttribute(\"href\") || \"\"))\n    || (el.childElementCount === 0 && /^Ketch$/i.test(clean(el.textContent)))\n    || /\\bketch\\b/i.test([el.getAttribute(\"aria-label\"), el.getAttribute(\"title\"), el.getAttribute(\"alt\")].join(\" \")));\n  for (const mark of marks) {\n    const boxes = [];\n    for (let el = mark, i = 0; el && el !== document.body && i < 25; el = up(el), i++) if (el.nodeType === 1 && pinned(el)) { boxes.push(el); break; }\n    if (mark.id === \"lanyard_root\") for (const el of mark.querySelectorAll(\"*\")) if (pinned(el)) boxes.push(el);\n    for (const box of boxes) {\n      const buttons = buttonsIn(box);\n      if (buttons.length) {\n        const b = buttons[0], r = b.getBoundingClientRect();\n        return { found: true, label: clean(b.innerText || b.getAttribute(\"aria-label\")) || \"first button\", x: Math.round(r.left + r.width * (0.3 + Math.random() * 0.4)), y: Math.round(r.top + r.height * (0.3 + Math.random() * 0.4)) };\n      }\n    }\n  }\n  return null;\n};\nconst deadline = Date.now() + 1000;\nwhile (true) {\n  const hit = find();\n  if (hit) return hit;\n  if (Date.now() > deadline) return { found: false };\n  await new Promise((r) => setTimeout(r, 250));\n}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_cmp_phone_branch",
+        "kind": "branch",
+        "position": {
+          "x": 400,
+          "y": 460
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{cookieBanner.found}}"
+        }
+      },
+      {
+        "id": "n_cmp_phone_click",
+        "kind": "mouse.click",
+        "position": {
+          "x": 460,
+          "y": 400
+        },
+        "config": {
+          "x": "{{cookieBanner.x}}",
+          "y": "{{cookieBanner.y}}",
+          "statusText": "Closing the cookie banner"
+        }
+      },
+      {
+        "id": "n_cmp_phone_log",
+        "kind": "log",
+        "position": {
+          "x": 520,
+          "y": 400
+        },
+        "config": {
+          "level": "info",
+          "message": "Closed the cookie banner (\"{{cookieBanner.label}}\")"
+        }
+      },
+      {
+        "id": "n_cmp_phone_settle",
+        "kind": "dwell",
+        "position": {
+          "x": 580,
+          "y": 400
+        },
+        "config": {
+          "ms": 800
+        }
+      },
+      {
+        "id": "n_cmp_tel_find",
+        "kind": "evaluate",
+        "position": {
+          "x": 546.7335285377105,
+          "y": 433.6173930652494
+        },
+        "config": {
+          "into": "cookieBanner",
+          "script": "const shown = (el) => {\n  if (!el || !el.getBoundingClientRect) return false;\n  const r = el.getBoundingClientRect(), s = getComputedStyle(el);\n  return r.width > 4 && r.height > 4 && s.visibility !== \"hidden\" && s.display !== \"none\" && Number(s.opacity) > 0.1;\n};\nconst clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim();\nconst all = [];\nconst walk = (root) => { for (const el of root.querySelectorAll(\"*\")) { all.push(el); if (el.shadowRoot) walk(el.shadowRoot); } };\nconst up = (el) => el.parentElement || (el.getRootNode && el.getRootNode().host) || null;\nconst pinned = (el) => [\"fixed\", \"sticky\"].includes(getComputedStyle(el).position);\nconst buttonsIn = (box) => {\n  const out = [];\n  const scan = (root) => { for (const el of root.querySelectorAll(\"*\")) { if ((el.tagName === \"BUTTON\" || el.getAttribute(\"role\") === \"button\") && shown(el)) out.push(el); if (el.shadowRoot) scan(el.shadowRoot); } };\n  scan(box);\n  return out;\n};\n// The banner: Ketch's root (#lanyard_root), a ketch.com link or the\n// \"Ketch\" logo text, inside a fixed panel that has its own buttons.\nconst find = () => {\n  all.length = 0;\n  walk(document);\n  const marks = all.filter((el) => el.id === \"lanyard_root\"\n    || (el.tagName === \"A\" && /ketch\\.com/i.test(el.getAttribute(\"href\") || \"\"))\n    || (el.childElementCount === 0 && /^Ketch$/i.test(clean(el.textContent)))\n    || /\\bketch\\b/i.test([el.getAttribute(\"aria-label\"), el.getAttribute(\"title\"), el.getAttribute(\"alt\")].join(\" \")));\n  for (const mark of marks) {\n    const boxes = [];\n    for (let el = mark, i = 0; el && el !== document.body && i < 25; el = up(el), i++) if (el.nodeType === 1 && pinned(el)) { boxes.push(el); break; }\n    if (mark.id === \"lanyard_root\") for (const el of mark.querySelectorAll(\"*\")) if (pinned(el)) boxes.push(el);\n    for (const box of boxes) {\n      const buttons = buttonsIn(box);\n      if (buttons.length) {\n        const b = buttons[0], r = b.getBoundingClientRect();\n        return { found: true, label: clean(b.innerText || b.getAttribute(\"aria-label\")) || \"first button\", x: Math.round(r.left + r.width * (0.3 + Math.random() * 0.4)), y: Math.round(r.top + r.height * (0.3 + Math.random() * 0.4)) };\n      }\n    }\n  }\n  return null;\n};\nconst deadline = Date.now() + 1000;\nwhile (true) {\n  const hit = find();\n  if (hit) return hit;\n  if (Date.now() > deadline) return { found: false };\n  await new Promise((r) => setTimeout(r, 250));\n}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_cmp_tel_branch",
+        "kind": "branch",
+        "position": {
+          "x": 606.7335285377105,
+          "y": 433.6173930652494
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{cookieBanner.found}}"
+        }
+      },
+      {
+        "id": "n_cmp_tel_click",
+        "kind": "mouse.click",
+        "position": {
+          "x": 666.7335285377105,
+          "y": 373.6173930652494
+        },
+        "config": {
+          "x": "{{cookieBanner.x}}",
+          "y": "{{cookieBanner.y}}",
+          "statusText": "Closing the cookie banner"
+        }
+      },
+      {
+        "id": "n_cmp_tel_log",
+        "kind": "log",
+        "position": {
+          "x": 726.7335285377105,
+          "y": 373.6173930652494
+        },
+        "config": {
+          "level": "info",
+          "message": "Closed the cookie banner (\"{{cookieBanner.label}}\")"
+        }
+      },
+      {
+        "id": "n_cmp_tel_settle",
+        "kind": "dwell",
+        "position": {
+          "x": 786.7335285377105,
+          "y": 373.6173930652494
+        },
+        "config": {
+          "ms": 800
+        }
+      },
+      {
+        "id": "n_cmp_telsubmit_find",
+        "kind": "evaluate",
+        "position": {
+          "x": 722.3898864218961,
+          "y": 433.97634433918074
+        },
+        "config": {
+          "into": "cookieBanner",
+          "script": "const shown = (el) => {\n  if (!el || !el.getBoundingClientRect) return false;\n  const r = el.getBoundingClientRect(), s = getComputedStyle(el);\n  return r.width > 4 && r.height > 4 && s.visibility !== \"hidden\" && s.display !== \"none\" && Number(s.opacity) > 0.1;\n};\nconst clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim();\nconst all = [];\nconst walk = (root) => { for (const el of root.querySelectorAll(\"*\")) { all.push(el); if (el.shadowRoot) walk(el.shadowRoot); } };\nconst up = (el) => el.parentElement || (el.getRootNode && el.getRootNode().host) || null;\nconst pinned = (el) => [\"fixed\", \"sticky\"].includes(getComputedStyle(el).position);\nconst buttonsIn = (box) => {\n  const out = [];\n  const scan = (root) => { for (const el of root.querySelectorAll(\"*\")) { if ((el.tagName === \"BUTTON\" || el.getAttribute(\"role\") === \"button\") && shown(el)) out.push(el); if (el.shadowRoot) scan(el.shadowRoot); } };\n  scan(box);\n  return out;\n};\n// The banner: Ketch's root (#lanyard_root), a ketch.com link or the\n// \"Ketch\" logo text, inside a fixed panel that has its own buttons.\nconst find = () => {\n  all.length = 0;\n  walk(document);\n  const marks = all.filter((el) => el.id === \"lanyard_root\"\n    || (el.tagName === \"A\" && /ketch\\.com/i.test(el.getAttribute(\"href\") || \"\"))\n    || (el.childElementCount === 0 && /^Ketch$/i.test(clean(el.textContent)))\n    || /\\bketch\\b/i.test([el.getAttribute(\"aria-label\"), el.getAttribute(\"title\"), el.getAttribute(\"alt\")].join(\" \")));\n  for (const mark of marks) {\n    const boxes = [];\n    for (let el = mark, i = 0; el && el !== document.body && i < 25; el = up(el), i++) if (el.nodeType === 1 && pinned(el)) { boxes.push(el); break; }\n    if (mark.id === \"lanyard_root\") for (const el of mark.querySelectorAll(\"*\")) if (pinned(el)) boxes.push(el);\n    for (const box of boxes) {\n      const buttons = buttonsIn(box);\n      if (buttons.length) {\n        const b = buttons[0], r = b.getBoundingClientRect();\n        return { found: true, label: clean(b.innerText || b.getAttribute(\"aria-label\")) || \"first button\", x: Math.round(r.left + r.width * (0.3 + Math.random() * 0.4)), y: Math.round(r.top + r.height * (0.3 + Math.random() * 0.4)) };\n      }\n    }\n  }\n  return null;\n};\nconst deadline = Date.now() + 1000;\nwhile (true) {\n  const hit = find();\n  if (hit) return hit;\n  if (Date.now() > deadline) return { found: false };\n  await new Promise((r) => setTimeout(r, 250));\n}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_cmp_telsubmit_branch",
+        "kind": "branch",
+        "position": {
+          "x": 782.3898864218961,
+          "y": 433.97634433918074
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{cookieBanner.found}}"
+        }
+      },
+      {
+        "id": "n_cmp_telsubmit_click",
+        "kind": "mouse.click",
+        "position": {
+          "x": 842.3898864218961,
+          "y": 373.97634433918074
+        },
+        "config": {
+          "x": "{{cookieBanner.x}}",
+          "y": "{{cookieBanner.y}}",
+          "statusText": "Closing the cookie banner"
+        }
+      },
+      {
+        "id": "n_cmp_telsubmit_log",
+        "kind": "log",
+        "position": {
+          "x": 902.3898864218961,
+          "y": 373.97634433918074
+        },
+        "config": {
+          "level": "info",
+          "message": "Closed the cookie banner (\"{{cookieBanner.label}}\")"
+        }
+      },
+      {
+        "id": "n_cmp_telsubmit_settle",
+        "kind": "dwell",
+        "position": {
+          "x": 962.3898864218961,
+          "y": 373.97634433918074
+        },
+        "config": {
+          "ms": 800
+        }
+      },
+      {
+        "id": "n_cmp_scode_find",
+        "kind": "evaluate",
+        "position": {
+          "x": 1082.801998140123,
+          "y": 437.16938946172263
+        },
+        "config": {
+          "into": "cookieBanner",
+          "script": "const shown = (el) => {\n  if (!el || !el.getBoundingClientRect) return false;\n  const r = el.getBoundingClientRect(), s = getComputedStyle(el);\n  return r.width > 4 && r.height > 4 && s.visibility !== \"hidden\" && s.display !== \"none\" && Number(s.opacity) > 0.1;\n};\nconst clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim();\nconst all = [];\nconst walk = (root) => { for (const el of root.querySelectorAll(\"*\")) { all.push(el); if (el.shadowRoot) walk(el.shadowRoot); } };\nconst up = (el) => el.parentElement || (el.getRootNode && el.getRootNode().host) || null;\nconst pinned = (el) => [\"fixed\", \"sticky\"].includes(getComputedStyle(el).position);\nconst buttonsIn = (box) => {\n  const out = [];\n  const scan = (root) => { for (const el of root.querySelectorAll(\"*\")) { if ((el.tagName === \"BUTTON\" || el.getAttribute(\"role\") === \"button\") && shown(el)) out.push(el); if (el.shadowRoot) scan(el.shadowRoot); } };\n  scan(box);\n  return out;\n};\n// The banner: Ketch's root (#lanyard_root), a ketch.com link or the\n// \"Ketch\" logo text, inside a fixed panel that has its own buttons.\nconst find = () => {\n  all.length = 0;\n  walk(document);\n  const marks = all.filter((el) => el.id === \"lanyard_root\"\n    || (el.tagName === \"A\" && /ketch\\.com/i.test(el.getAttribute(\"href\") || \"\"))\n    || (el.childElementCount === 0 && /^Ketch$/i.test(clean(el.textContent)))\n    || /\\bketch\\b/i.test([el.getAttribute(\"aria-label\"), el.getAttribute(\"title\"), el.getAttribute(\"alt\")].join(\" \")));\n  for (const mark of marks) {\n    const boxes = [];\n    for (let el = mark, i = 0; el && el !== document.body && i < 25; el = up(el), i++) if (el.nodeType === 1 && pinned(el)) { boxes.push(el); break; }\n    if (mark.id === \"lanyard_root\") for (const el of mark.querySelectorAll(\"*\")) if (pinned(el)) boxes.push(el);\n    for (const box of boxes) {\n      const buttons = buttonsIn(box);\n      if (buttons.length) {\n        const b = buttons[0], r = b.getBoundingClientRect();\n        return { found: true, label: clean(b.innerText || b.getAttribute(\"aria-label\")) || \"first button\", x: Math.round(r.left + r.width * (0.3 + Math.random() * 0.4)), y: Math.round(r.top + r.height * (0.3 + Math.random() * 0.4)) };\n      }\n    }\n  }\n  return null;\n};\nconst deadline = Date.now() + 1000;\nwhile (true) {\n  const hit = find();\n  if (hit) return hit;\n  if (Date.now() > deadline) return { found: false };\n  await new Promise((r) => setTimeout(r, 250));\n}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_cmp_scode_branch",
+        "kind": "branch",
+        "position": {
+          "x": 1142.801998140123,
+          "y": 437.16938946172263
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{cookieBanner.found}}"
+        }
+      },
+      {
+        "id": "n_cmp_scode_click",
+        "kind": "mouse.click",
+        "position": {
+          "x": 1202.801998140123,
+          "y": 377.16938946172263
+        },
+        "config": {
+          "x": "{{cookieBanner.x}}",
+          "y": "{{cookieBanner.y}}",
+          "statusText": "Closing the cookie banner"
+        }
+      },
+      {
+        "id": "n_cmp_scode_log",
+        "kind": "log",
+        "position": {
+          "x": 1262.801998140123,
+          "y": 377.16938946172263
+        },
+        "config": {
+          "level": "info",
+          "message": "Closed the cookie banner (\"{{cookieBanner.label}}\")"
+        }
+      },
+      {
+        "id": "n_cmp_scode_settle",
+        "kind": "dwell",
+        "position": {
+          "x": 1322.801998140123,
+          "y": 377.16938946172263
+        },
+        "config": {
+          "ms": 800
+        }
+      },
+      {
+        "id": "n_cmp_ssubmit_find",
+        "kind": "evaluate",
+        "position": {
+          "x": 1271.7359932090658,
+          "y": 436.5794350424146
+        },
+        "config": {
+          "into": "cookieBanner",
+          "script": "const shown = (el) => {\n  if (!el || !el.getBoundingClientRect) return false;\n  const r = el.getBoundingClientRect(), s = getComputedStyle(el);\n  return r.width > 4 && r.height > 4 && s.visibility !== \"hidden\" && s.display !== \"none\" && Number(s.opacity) > 0.1;\n};\nconst clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim();\nconst all = [];\nconst walk = (root) => { for (const el of root.querySelectorAll(\"*\")) { all.push(el); if (el.shadowRoot) walk(el.shadowRoot); } };\nconst up = (el) => el.parentElement || (el.getRootNode && el.getRootNode().host) || null;\nconst pinned = (el) => [\"fixed\", \"sticky\"].includes(getComputedStyle(el).position);\nconst buttonsIn = (box) => {\n  const out = [];\n  const scan = (root) => { for (const el of root.querySelectorAll(\"*\")) { if ((el.tagName === \"BUTTON\" || el.getAttribute(\"role\") === \"button\") && shown(el)) out.push(el); if (el.shadowRoot) scan(el.shadowRoot); } };\n  scan(box);\n  return out;\n};\n// The banner: Ketch's root (#lanyard_root), a ketch.com link or the\n// \"Ketch\" logo text, inside a fixed panel that has its own buttons.\nconst find = () => {\n  all.length = 0;\n  walk(document);\n  const marks = all.filter((el) => el.id === \"lanyard_root\"\n    || (el.tagName === \"A\" && /ketch\\.com/i.test(el.getAttribute(\"href\") || \"\"))\n    || (el.childElementCount === 0 && /^Ketch$/i.test(clean(el.textContent)))\n    || /\\bketch\\b/i.test([el.getAttribute(\"aria-label\"), el.getAttribute(\"title\"), el.getAttribute(\"alt\")].join(\" \")));\n  for (const mark of marks) {\n    const boxes = [];\n    for (let el = mark, i = 0; el && el !== document.body && i < 25; el = up(el), i++) if (el.nodeType === 1 && pinned(el)) { boxes.push(el); break; }\n    if (mark.id === \"lanyard_root\") for (const el of mark.querySelectorAll(\"*\")) if (pinned(el)) boxes.push(el);\n    for (const box of boxes) {\n      const buttons = buttonsIn(box);\n      if (buttons.length) {\n        const b = buttons[0], r = b.getBoundingClientRect();\n        return { found: true, label: clean(b.innerText || b.getAttribute(\"aria-label\")) || \"first button\", x: Math.round(r.left + r.width * (0.3 + Math.random() * 0.4)), y: Math.round(r.top + r.height * (0.3 + Math.random() * 0.4)) };\n      }\n    }\n  }\n  return null;\n};\nconst deadline = Date.now() + 1000;\nwhile (true) {\n  const hit = find();\n  if (hit) return hit;\n  if (Date.now() > deadline) return { found: false };\n  await new Promise((r) => setTimeout(r, 250));\n}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_cmp_ssubmit_branch",
+        "kind": "branch",
+        "position": {
+          "x": 1331.7359932090658,
+          "y": 436.5794350424146
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{cookieBanner.found}}"
+        }
+      },
+      {
+        "id": "n_cmp_ssubmit_click",
+        "kind": "mouse.click",
+        "position": {
+          "x": 1391.7359932090658,
+          "y": 376.5794350424146
+        },
+        "config": {
+          "x": "{{cookieBanner.x}}",
+          "y": "{{cookieBanner.y}}",
+          "statusText": "Closing the cookie banner"
+        }
+      },
+      {
+        "id": "n_cmp_ssubmit_log",
+        "kind": "log",
+        "position": {
+          "x": 1451.7359932090658,
+          "y": 376.5794350424146
+        },
+        "config": {
+          "level": "info",
+          "message": "Closed the cookie banner (\"{{cookieBanner.label}}\")"
+        }
+      },
+      {
+        "id": "n_cmp_ssubmit_settle",
+        "kind": "dwell",
+        "position": {
+          "x": 1511.7359932090658,
+          "y": 376.5794350424146
+        },
+        "config": {
+          "ms": 800
+        }
+      },
+      {
+        "id": "n_tel_format",
+        "kind": "evaluate",
+        "position": {
+          "x": 546.7335285377105,
+          "y": 293.6173930652494
+        },
+        "config": {
+          "into": "phoneTyped",
+          "script": "const full = String(\"{{phoneRent.phoneNational}}\").replace(/\\D/g, \"\");\nconst shown = (el) => !!el && el.getClientRects().length > 0;\nconst toggle = Array.from(document.querySelectorAll('[aria-haspopup=\"listbox\"]')).find(shown);\nconst text = toggle ? toggle.textContent.replace(/\\s+/g, \" \").trim() : \"\";\nconst dial = (/\\+\\s*(\\d{1,4})\\b/.exec(text) || [])[1] || \"\";\n// A named country with its dial code: the field adds the code itself.\nif (dial && dial !== \"1\" && full.startsWith(dial) && full.length - dial.length >= 6) {\n  return { value: full.slice(dial.length), dial, country: text };\n}\nreturn { value: \"+\" + full, dial, country: text || \"none\" };",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_tel_format_log",
+        "kind": "log",
+        "position": {
+          "x": 666.7335285377105,
+          "y": 293.6173930652494
+        },
+        "config": {
+          "level": "info",
+          "message": "Phone field country: {{phoneTyped.country}}; typing {{phoneTyped.value}}"
+        }
       }
     ],
     "edges": [
@@ -2776,7 +3350,7 @@
         "id": "e_anti2_ok",
         "from": "n_anti2_branch",
         "fromPort": "false",
-        "to": "n_4ztsjjj0"
+        "to": "n_cmp_email_find"
       },
       {
         "id": "e_u0vd0jts",
@@ -2866,7 +3440,7 @@
         "id": "e_yfq32n6w",
         "from": "n_hsne8h0q",
         "fromPort": "next",
-        "to": "n_hf5v63vt"
+        "to": "n_cmp_ecode_find"
       },
       {
         "id": "e_gbfgw9t9",
@@ -2890,7 +3464,7 @@
         "id": "e_otp_ok",
         "from": "n_otp_branch",
         "fromPort": "true",
-        "to": "n_o5xqn2dg"
+        "to": "n_cmp_esubmit_find"
       },
       {
         "id": "e_otp_bad",
@@ -2902,7 +3476,7 @@
         "id": "e_4mr95niz",
         "from": "n_skh785gq",
         "fromPort": "next",
-        "to": "n_clec4rid"
+        "to": "n_cmp_telsubmit_find"
       },
       {
         "id": "e_smsdeliv_next",
@@ -2956,7 +3530,7 @@
         "id": "e_sms_wait_exit",
         "from": "n_sms_wait_tc",
         "fromPort": "exit",
-        "to": "n_7gln5co0"
+        "to": "n_cmp_scode_find"
       },
       {
         "id": "e_sms_wait_catch",
@@ -3010,7 +3584,7 @@
         "id": "e_sms_ok",
         "from": "n_sms_branch",
         "fromPort": "true",
-        "to": "n_as796xbk"
+        "to": "n_cmp_ssubmit_find"
       },
       {
         "id": "e_sms_bad",
@@ -3052,7 +3626,7 @@
         "id": "e_smswrap_loop",
         "from": "n_smswrap",
         "fromPort": "loop",
-        "to": "n_skh785gq"
+        "to": "n_tel_format"
       },
       {
         "id": "e_smswrap_catch",
@@ -3340,7 +3914,7 @@
         "id": "e_n_terms_already_true",
         "from": "n_terms_already",
         "fromPort": "true",
-        "to": "n_c0qokk55"
+        "to": "n_cmp_signup_find"
       },
       {
         "id": "e_n_terms_already_false",
@@ -3364,7 +3938,7 @@
         "id": "e_n_terms_ok_true",
         "from": "n_terms_ok",
         "fromPort": "true",
-        "to": "n_c0qokk55"
+        "to": "n_cmp_signup_find"
       },
       {
         "id": "e_n_terms_ok_false",
@@ -3388,7 +3962,7 @@
         "id": "e_n_terms_forced_true",
         "from": "n_terms_forced",
         "fromPort": "true",
-        "to": "n_c0qokk55"
+        "to": "n_cmp_signup_find"
       },
       {
         "id": "e_n_terms_forced_false",
@@ -3634,7 +4208,7 @@
         "id": "e_n_sms_init_refresh_next",
         "from": "n_sms_init_refresh",
         "fromPort": "next",
-        "to": "n_phone_menu_check"
+        "to": "n_cmp_phone_find"
       },
       {
         "id": "e_n_sms_refused_branch_true_2",
@@ -3766,7 +4340,7 @@
         "id": "e_n_smsblk_back_true",
         "from": "n_smsblk_back",
         "fromPort": "true",
-        "to": "n_phone_menu_check"
+        "to": "n_cmp_phone_find"
       },
       {
         "id": "e_n_smsblk_back_false",
@@ -3893,13 +4467,349 @@
         "from": "n_bap_code_blocked",
         "fromPort": "false",
         "to": "n_1m6xjm70"
+      },
+      {
+        "id": "e_n_cmp_email_find_next",
+        "from": "n_cmp_email_find",
+        "fromPort": "next",
+        "to": "n_cmp_email_branch"
+      },
+      {
+        "id": "e_n_cmp_email_branch_true",
+        "from": "n_cmp_email_branch",
+        "fromPort": "true",
+        "to": "n_cmp_email_click"
+      },
+      {
+        "id": "e_n_cmp_email_branch_false",
+        "from": "n_cmp_email_branch",
+        "fromPort": "false",
+        "to": "n_4ztsjjj0"
+      },
+      {
+        "id": "e_n_cmp_email_click_next",
+        "from": "n_cmp_email_click",
+        "fromPort": "next",
+        "to": "n_cmp_email_log"
+      },
+      {
+        "id": "e_n_cmp_email_log_next",
+        "from": "n_cmp_email_log",
+        "fromPort": "next",
+        "to": "n_cmp_email_settle"
+      },
+      {
+        "id": "e_n_cmp_email_settle_next",
+        "from": "n_cmp_email_settle",
+        "fromPort": "next",
+        "to": "n_4ztsjjj0"
+      },
+      {
+        "id": "e_n_cmp_signup_find_next",
+        "from": "n_cmp_signup_find",
+        "fromPort": "next",
+        "to": "n_cmp_signup_branch"
+      },
+      {
+        "id": "e_n_cmp_signup_branch_true",
+        "from": "n_cmp_signup_branch",
+        "fromPort": "true",
+        "to": "n_cmp_signup_click"
+      },
+      {
+        "id": "e_n_cmp_signup_branch_false",
+        "from": "n_cmp_signup_branch",
+        "fromPort": "false",
+        "to": "n_c0qokk55"
+      },
+      {
+        "id": "e_n_cmp_signup_click_next",
+        "from": "n_cmp_signup_click",
+        "fromPort": "next",
+        "to": "n_cmp_signup_log"
+      },
+      {
+        "id": "e_n_cmp_signup_log_next",
+        "from": "n_cmp_signup_log",
+        "fromPort": "next",
+        "to": "n_cmp_signup_settle"
+      },
+      {
+        "id": "e_n_cmp_signup_settle_next",
+        "from": "n_cmp_signup_settle",
+        "fromPort": "next",
+        "to": "n_c0qokk55"
+      },
+      {
+        "id": "e_n_cmp_ecode_find_next",
+        "from": "n_cmp_ecode_find",
+        "fromPort": "next",
+        "to": "n_cmp_ecode_branch"
+      },
+      {
+        "id": "e_n_cmp_ecode_branch_true",
+        "from": "n_cmp_ecode_branch",
+        "fromPort": "true",
+        "to": "n_cmp_ecode_click"
+      },
+      {
+        "id": "e_n_cmp_ecode_branch_false",
+        "from": "n_cmp_ecode_branch",
+        "fromPort": "false",
+        "to": "n_hf5v63vt"
+      },
+      {
+        "id": "e_n_cmp_ecode_click_next",
+        "from": "n_cmp_ecode_click",
+        "fromPort": "next",
+        "to": "n_cmp_ecode_log"
+      },
+      {
+        "id": "e_n_cmp_ecode_log_next",
+        "from": "n_cmp_ecode_log",
+        "fromPort": "next",
+        "to": "n_cmp_ecode_settle"
+      },
+      {
+        "id": "e_n_cmp_ecode_settle_next",
+        "from": "n_cmp_ecode_settle",
+        "fromPort": "next",
+        "to": "n_hf5v63vt"
+      },
+      {
+        "id": "e_n_cmp_esubmit_find_next",
+        "from": "n_cmp_esubmit_find",
+        "fromPort": "next",
+        "to": "n_cmp_esubmit_branch"
+      },
+      {
+        "id": "e_n_cmp_esubmit_branch_true",
+        "from": "n_cmp_esubmit_branch",
+        "fromPort": "true",
+        "to": "n_cmp_esubmit_click"
+      },
+      {
+        "id": "e_n_cmp_esubmit_branch_false",
+        "from": "n_cmp_esubmit_branch",
+        "fromPort": "false",
+        "to": "n_o5xqn2dg"
+      },
+      {
+        "id": "e_n_cmp_esubmit_click_next",
+        "from": "n_cmp_esubmit_click",
+        "fromPort": "next",
+        "to": "n_cmp_esubmit_log"
+      },
+      {
+        "id": "e_n_cmp_esubmit_log_next",
+        "from": "n_cmp_esubmit_log",
+        "fromPort": "next",
+        "to": "n_cmp_esubmit_settle"
+      },
+      {
+        "id": "e_n_cmp_esubmit_settle_next",
+        "from": "n_cmp_esubmit_settle",
+        "fromPort": "next",
+        "to": "n_o5xqn2dg"
+      },
+      {
+        "id": "e_n_cmp_phone_find_next",
+        "from": "n_cmp_phone_find",
+        "fromPort": "next",
+        "to": "n_cmp_phone_branch"
+      },
+      {
+        "id": "e_n_cmp_phone_branch_true",
+        "from": "n_cmp_phone_branch",
+        "fromPort": "true",
+        "to": "n_cmp_phone_click"
+      },
+      {
+        "id": "e_n_cmp_phone_branch_false",
+        "from": "n_cmp_phone_branch",
+        "fromPort": "false",
+        "to": "n_phone_menu_check"
+      },
+      {
+        "id": "e_n_cmp_phone_click_next",
+        "from": "n_cmp_phone_click",
+        "fromPort": "next",
+        "to": "n_cmp_phone_log"
+      },
+      {
+        "id": "e_n_cmp_phone_log_next",
+        "from": "n_cmp_phone_log",
+        "fromPort": "next",
+        "to": "n_cmp_phone_settle"
+      },
+      {
+        "id": "e_n_cmp_phone_settle_next",
+        "from": "n_cmp_phone_settle",
+        "fromPort": "next",
+        "to": "n_phone_menu_check"
+      },
+      {
+        "id": "e_n_cmp_tel_find_next",
+        "from": "n_cmp_tel_find",
+        "fromPort": "next",
+        "to": "n_cmp_tel_branch"
+      },
+      {
+        "id": "e_n_cmp_tel_branch_true",
+        "from": "n_cmp_tel_branch",
+        "fromPort": "true",
+        "to": "n_cmp_tel_click"
+      },
+      {
+        "id": "e_n_cmp_tel_branch_false",
+        "from": "n_cmp_tel_branch",
+        "fromPort": "false",
+        "to": "n_skh785gq"
+      },
+      {
+        "id": "e_n_cmp_tel_click_next",
+        "from": "n_cmp_tel_click",
+        "fromPort": "next",
+        "to": "n_cmp_tel_log"
+      },
+      {
+        "id": "e_n_cmp_tel_log_next",
+        "from": "n_cmp_tel_log",
+        "fromPort": "next",
+        "to": "n_cmp_tel_settle"
+      },
+      {
+        "id": "e_n_cmp_tel_settle_next",
+        "from": "n_cmp_tel_settle",
+        "fromPort": "next",
+        "to": "n_skh785gq"
+      },
+      {
+        "id": "e_n_cmp_telsubmit_find_next",
+        "from": "n_cmp_telsubmit_find",
+        "fromPort": "next",
+        "to": "n_cmp_telsubmit_branch"
+      },
+      {
+        "id": "e_n_cmp_telsubmit_branch_true",
+        "from": "n_cmp_telsubmit_branch",
+        "fromPort": "true",
+        "to": "n_cmp_telsubmit_click"
+      },
+      {
+        "id": "e_n_cmp_telsubmit_branch_false",
+        "from": "n_cmp_telsubmit_branch",
+        "fromPort": "false",
+        "to": "n_clec4rid"
+      },
+      {
+        "id": "e_n_cmp_telsubmit_click_next",
+        "from": "n_cmp_telsubmit_click",
+        "fromPort": "next",
+        "to": "n_cmp_telsubmit_log"
+      },
+      {
+        "id": "e_n_cmp_telsubmit_log_next",
+        "from": "n_cmp_telsubmit_log",
+        "fromPort": "next",
+        "to": "n_cmp_telsubmit_settle"
+      },
+      {
+        "id": "e_n_cmp_telsubmit_settle_next",
+        "from": "n_cmp_telsubmit_settle",
+        "fromPort": "next",
+        "to": "n_clec4rid"
+      },
+      {
+        "id": "e_n_cmp_scode_find_next",
+        "from": "n_cmp_scode_find",
+        "fromPort": "next",
+        "to": "n_cmp_scode_branch"
+      },
+      {
+        "id": "e_n_cmp_scode_branch_true",
+        "from": "n_cmp_scode_branch",
+        "fromPort": "true",
+        "to": "n_cmp_scode_click"
+      },
+      {
+        "id": "e_n_cmp_scode_branch_false",
+        "from": "n_cmp_scode_branch",
+        "fromPort": "false",
+        "to": "n_7gln5co0"
+      },
+      {
+        "id": "e_n_cmp_scode_click_next",
+        "from": "n_cmp_scode_click",
+        "fromPort": "next",
+        "to": "n_cmp_scode_log"
+      },
+      {
+        "id": "e_n_cmp_scode_log_next",
+        "from": "n_cmp_scode_log",
+        "fromPort": "next",
+        "to": "n_cmp_scode_settle"
+      },
+      {
+        "id": "e_n_cmp_scode_settle_next",
+        "from": "n_cmp_scode_settle",
+        "fromPort": "next",
+        "to": "n_7gln5co0"
+      },
+      {
+        "id": "e_n_cmp_ssubmit_find_next",
+        "from": "n_cmp_ssubmit_find",
+        "fromPort": "next",
+        "to": "n_cmp_ssubmit_branch"
+      },
+      {
+        "id": "e_n_cmp_ssubmit_branch_true",
+        "from": "n_cmp_ssubmit_branch",
+        "fromPort": "true",
+        "to": "n_cmp_ssubmit_click"
+      },
+      {
+        "id": "e_n_cmp_ssubmit_branch_false",
+        "from": "n_cmp_ssubmit_branch",
+        "fromPort": "false",
+        "to": "n_as796xbk"
+      },
+      {
+        "id": "e_n_cmp_ssubmit_click_next",
+        "from": "n_cmp_ssubmit_click",
+        "fromPort": "next",
+        "to": "n_cmp_ssubmit_log"
+      },
+      {
+        "id": "e_n_cmp_ssubmit_log_next",
+        "from": "n_cmp_ssubmit_log",
+        "fromPort": "next",
+        "to": "n_cmp_ssubmit_settle"
+      },
+      {
+        "id": "e_n_cmp_ssubmit_settle_next",
+        "from": "n_cmp_ssubmit_settle",
+        "fromPort": "next",
+        "to": "n_as796xbk"
+      },
+      {
+        "id": "e_n_tel_format_next",
+        "from": "n_tel_format",
+        "fromPort": "next",
+        "to": "n_tel_format_log"
+      },
+      {
+        "id": "e_n_tel_format_log_next",
+        "from": "n_tel_format_log",
+        "fromPort": "next",
+        "to": "n_cmp_tel_find"
       }
     ],
     "start": "n_1",
     "author": {
       "name": "Sete_",
       "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
-      "signature": "hvizjBWRmhz0rYJvADlz16d3EPujcDJ/2r5TB8c+C5vdpqbkLYzYUk+MkJ9jhvmW/v6Q3hgatjy8xI8DfYgfAQ=="
+      "signature": "Repg4m0VvfEGpYr7M49QgmT3ofExDRz1juAN0+jLZa4z+tLRmdD2RW2hX139DpUiWxJ/E/Zckohq/HAK28mZAw=="
     }
   }
 }

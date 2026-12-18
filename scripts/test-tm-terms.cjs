@@ -15,7 +15,7 @@ const original = JSON.parse(fs.readFileSync(path.join(__dirname, '../tasks/tm.ar
 // Subgraph: consent step through the submit click, which ends the run.
 const graph = structuredClone(original);
 graph.start = 'n_v4hxs2nq';
-graph.nodes = graph.nodes.filter(n => n.id === 'n_v4hxs2nq' || n.id.startsWith('n_terms_') || n.id === 'n_c0qokk55');
+graph.nodes = graph.nodes.filter(n => n.id === 'n_v4hxs2nq' || n.id.startsWith('n_terms_') || n.id.startsWith('n_cmp_signup_') || n.id === 'n_c0qokk55');
 const ids = new Set(graph.nodes.map(n => n.id));
 graph.edges = graph.edges.filter(e => ids.has(e.from) && ids.has(e.to) && e.from !== 'n_c0qokk55');
 for (const n of graph.nodes) if (n.config.timeoutMs) n.config.timeoutMs = 2000;
