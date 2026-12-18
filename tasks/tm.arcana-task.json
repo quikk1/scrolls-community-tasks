@@ -1,6 +1,6 @@
 {
   "format": "arcana-task/v1",
-  "exportedAt": "2026-12-18T15:28:53.928Z",
+  "exportedAt": "2026-12-18T16:00:57.287Z",
   "graph": {
     "schemaVersion": 1,
     "metadata": {
@@ -22,7 +22,7 @@
       "imap",
       "sms"
     ],
-    "version": "0.4.2",
+    "version": "0.4.3",
     "variables": [],
     "runSchema": {
       "schemaVersion": 1,
@@ -285,16 +285,15 @@
       },
       {
         "id": "n_anti2_check",
-        "kind": "elementExists",
+        "kind": "evaluate",
         "position": {
           "x": 700,
           "y": 300
         },
         "config": {
-          "selector": ":text-matches(\"Access Denied|browsing activity|Reference #\", \"i\"):visible",
-          "timeoutMs": 4000,
-          "into": "pausedBot2",
-          "statusText": "Checking for a Ticketmaster block page"
+          "into": "tmScreen",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst step = \"on the sign-in page\";\nconst targets = {\"email\":\"input#email-input\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 45000;\nwhile (Date.now() < deadline) {\n  const text = document.body ? document.body.innerText : \"\";\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step };",
+          "statusText": "Waiting for the sign-in form (or a Ticketmaster block page)"
         }
       },
       {
@@ -305,8 +304,9 @@
           "y": 300
         },
         "config": {
-          "op": "truthy",
-          "left": "{{pausedBot2}}"
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^blocked$"
         }
       },
       {
@@ -317,7 +317,7 @@
           "y": 317.37967194051527
         },
         "config": {
-          "timeoutMs": 120000,
+          "timeoutMs": 30000,
           "selector": "input#email-input",
           "value": "{{identity.email}}",
           "cadenceMs": 90,
@@ -2561,6 +2561,124 @@
           "level": "warn",
           "message": "Ticketmaster no longer shows the phone field; not renting another number"
         }
+      },
+      {
+        "id": "n_bap_fail",
+        "kind": "fail",
+        "position": {
+          "x": 986.5191389841776,
+          "y": 992.551388134192
+        },
+        "config": {
+          "message": "Ticketmaster showed its \"browsing activity has been paused\" / Access Denied page {{tmScreen.step}}; stopping this run. Page: {{tmScreen.text}}"
+        }
+      },
+      {
+        "id": "n_bap_keep",
+        "kind": "accounts.save",
+        "position": {
+          "x": 626.5191389841776,
+          "y": 992.551388134192
+        },
+        "config": {
+          "email": "{{identity.email}}",
+          "password": "{{identity.password}}",
+          "status": "unverified",
+          "site": "{{tmRegion.site}}",
+          "session": true,
+          "notes": "Created on {{tmRegion.site}} ({{tmRegion.name}}); not verified: Ticketmaster paused the browser {{tmScreen.step}} ({{tmScreen.text}})",
+          "statusText": "Ticketmaster paused the browser; saving the created account as unverified"
+        }
+      },
+      {
+        "id": "n_bap_keep_log",
+        "kind": "log",
+        "position": {
+          "x": 806.5191389841776,
+          "y": 992.551388134192
+        },
+        "config": {
+          "level": "warn",
+          "message": "Account saved to the Database as unverified (Ticketmaster paused the browser {{tmScreen.step}}): {{identity.email}}"
+        }
+      },
+      {
+        "id": "n_bap_email_screen",
+        "kind": "evaluate",
+        "position": {
+          "x": 290.4376845199788,
+          "y": 471.2055525367681
+        },
+        "config": {
+          "into": "tmScreen",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst step = \"after the email address was entered\";\nconst targets = {\"signup\":\"input#firstName-input\",\"password\":\"input#password-input, input[type=\\\"password\\\"]\",\"error\":\"div[data-bdd=\\\"error-banner\\\"]\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 30000;\nwhile (Date.now() < deadline) {\n  const text = document.body ? document.body.innerText : \"\";\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step };",
+          "statusText": "Waiting for the next page after the email address was entered"
+        }
+      },
+      {
+        "id": "n_bap_email_blocked",
+        "kind": "branch",
+        "position": {
+          "x": 350.4376845199788,
+          "y": 531.2055525367681
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^blocked$"
+        }
+      },
+      {
+        "id": "n_bap_signup_screen",
+        "kind": "evaluate",
+        "position": {
+          "x": 1366.6382505365148,
+          "y": 465.3952982525936
+        },
+        "config": {
+          "into": "tmScreen",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst step = \"after the sign-up form was submitted\";\nconst targets = {\"verify\":\"[data-bdd=\\\"verify-email-button\\\"]\",\"code\":\"input#otp-input-input\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 30000;\nwhile (Date.now() < deadline) {\n  const text = document.body ? document.body.innerText : \"\";\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step };",
+          "statusText": "Waiting for the next page after the sign-up form was submitted"
+        }
+      },
+      {
+        "id": "n_bap_signup_blocked",
+        "kind": "branch",
+        "position": {
+          "x": 1426.6382505365148,
+          "y": 525.3952982525936
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^blocked$"
+        }
+      },
+      {
+        "id": "n_bap_code_screen",
+        "kind": "evaluate",
+        "position": {
+          "x": 842.5191389841776,
+          "y": 557.551388134192
+        },
+        "config": {
+          "into": "tmScreen",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst step = \"after the email code was submitted\";\nconst targets = {\"phone\":\"[data-bdd=\\\"verify-phone-button\\\"]\",\"tel\":\"input[type=\\\"tel\\\"]\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 30000;\nwhile (Date.now() < deadline) {\n  const text = document.body ? document.body.innerText : \"\";\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step };",
+          "statusText": "Waiting for the next page after the email code was submitted"
+        }
+      },
+      {
+        "id": "n_bap_code_blocked",
+        "kind": "branch",
+        "position": {
+          "x": 902.5191389841776,
+          "y": 617.551388134192
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^blocked$"
+        }
       }
     ],
     "edges": [
@@ -2691,12 +2809,6 @@
         "to": "n_v4hxs2nq"
       },
       {
-        "id": "e_ufbcjohn",
-        "from": "n_c0qokk55",
-        "fromPort": "next",
-        "to": "n_ve_tc"
-      },
-      {
         "id": "e_ve_loop",
         "from": "n_ve_tc",
         "fromPort": "loop",
@@ -2785,12 +2897,6 @@
         "from": "n_otp_branch",
         "fromPort": "false",
         "to": "n_otp_fail"
-      },
-      {
-        "id": "e_4n4qrvms",
-        "from": "n_o5xqn2dg",
-        "fromPort": "next",
-        "to": "n_1m6xjm70"
       },
       {
         "id": "e_4mr95niz",
@@ -2989,12 +3095,6 @@
         "from": "n_pre_branch",
         "fromPort": "false",
         "to": "n_pre_fail"
-      },
-      {
-        "id": "e_up7",
-        "from": "n_tzhd7i6s",
-        "fromPort": "next",
-        "to": "n_ar_check"
       },
       {
         "id": "e_up8",
@@ -3709,13 +3809,97 @@
         "from": "n_sms_form_gone",
         "fromPort": "next",
         "to": "n_sms_keep"
+      },
+      {
+        "id": "e_n_bap_keep_next",
+        "from": "n_bap_keep",
+        "fromPort": "next",
+        "to": "n_bap_keep_log"
+      },
+      {
+        "id": "e_n_bap_keep_log_next",
+        "from": "n_bap_keep_log",
+        "fromPort": "next",
+        "to": "n_bap_fail"
+      },
+      {
+        "id": "e_n_tzhd7i6s_next",
+        "from": "n_tzhd7i6s",
+        "fromPort": "next",
+        "to": "n_bap_email_screen"
+      },
+      {
+        "id": "e_n_bap_email_screen_next",
+        "from": "n_bap_email_screen",
+        "fromPort": "next",
+        "to": "n_bap_email_blocked"
+      },
+      {
+        "id": "e_n_bap_email_blocked_true",
+        "from": "n_bap_email_blocked",
+        "fromPort": "true",
+        "to": "n_bap_fail"
+      },
+      {
+        "id": "e_n_bap_email_blocked_false",
+        "from": "n_bap_email_blocked",
+        "fromPort": "false",
+        "to": "n_ar_check"
+      },
+      {
+        "id": "e_n_c0qokk55_next",
+        "from": "n_c0qokk55",
+        "fromPort": "next",
+        "to": "n_bap_signup_screen"
+      },
+      {
+        "id": "e_n_bap_signup_screen_next",
+        "from": "n_bap_signup_screen",
+        "fromPort": "next",
+        "to": "n_bap_signup_blocked"
+      },
+      {
+        "id": "e_n_bap_signup_blocked_true",
+        "from": "n_bap_signup_blocked",
+        "fromPort": "true",
+        "to": "n_bap_keep"
+      },
+      {
+        "id": "e_n_bap_signup_blocked_false",
+        "from": "n_bap_signup_blocked",
+        "fromPort": "false",
+        "to": "n_ve_tc"
+      },
+      {
+        "id": "e_n_o5xqn2dg_next",
+        "from": "n_o5xqn2dg",
+        "fromPort": "next",
+        "to": "n_bap_code_screen"
+      },
+      {
+        "id": "e_n_bap_code_screen_next",
+        "from": "n_bap_code_screen",
+        "fromPort": "next",
+        "to": "n_bap_code_blocked"
+      },
+      {
+        "id": "e_n_bap_code_blocked_true",
+        "from": "n_bap_code_blocked",
+        "fromPort": "true",
+        "to": "n_bap_keep"
+      },
+      {
+        "id": "e_n_bap_code_blocked_false",
+        "from": "n_bap_code_blocked",
+        "fromPort": "false",
+        "to": "n_1m6xjm70"
       }
     ],
     "start": "n_1",
     "author": {
       "name": "Sete_",
       "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
-      "signature": "b3q/H9jccz43wQadPrKbBbz3phj9bBWmxCG4FrALu57Rsz2KDFlsjYfTVAcjJ7YoZzn0VloLuWiOrujj9RQ/CA=="
+      "signature": "hvizjBWRmhz0rYJvADlz16d3EPujcDJ/2r5TB8c+C5vdpqbkLYzYUk+MkJ9jhvmW/v6Q3hgatjy8xI8DfYgfAQ=="
     }
   }
 }

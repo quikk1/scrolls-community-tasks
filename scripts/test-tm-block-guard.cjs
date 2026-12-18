@@ -26,6 +26,8 @@ const original = JSON.parse(fs.readFileSync(path.join(__dirname, '../tasks/tm.ar
       graph.nodes.push({ id: 'passed', kind: 'noop', config: {}, position: { x: 0, y: 0 } });
       graph.edges = graph.edges.filter(edge => ids.has(edge.from)).map(edge => edge.fromPort === 'false' ? { ...edge, to: 'passed' } : edge);
       for (const node of graph.nodes) if (node.config.timeoutMs) node.config.timeoutMs = 100;
+      // The sign-in check is a waiting script (0.4.3): give up after 1 s here.
+      for (const node of graph.nodes) if (node.kind === 'evaluate') node.config.script = node.config.script.replace(/Date\.now\(\) \+ \d+/, 'Date.now() + 1000');
       for (const [name, html, blocked] of [
         ['normal sign-in', '<h1>Sign in</h1><input id="email-input">', false],
         ['hidden block template', '<div hidden>Access Denied</div><h1>Sign in</h1><input id="email-input">', false],
