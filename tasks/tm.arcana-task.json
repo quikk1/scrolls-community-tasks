@@ -1,6 +1,6 @@
 {
   "format": "arcana-task/v1",
-  "exportedAt": "2026-12-18T17:31:45.649Z",
+  "exportedAt": "2026-12-18T18:27:23.869Z",
   "graph": {
     "schemaVersion": 1,
     "metadata": {
@@ -22,7 +22,7 @@
       "imap",
       "sms"
     ],
-    "version": "0.4.5",
+    "version": "0.4.6",
     "variables": [],
     "runSchema": {
       "schemaVersion": 1,
@@ -309,7 +309,7 @@
         },
         "config": {
           "into": "tmScreen",
-          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst step = \"on the sign-in page\";\nconst targets = {\"email\":\"input#email-input\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 45000;\nwhile (Date.now() < deadline) {\n  const text = document.body ? document.body.innerText : \"\";\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step };",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst step = \"on the sign-in page\";\nconst targets = {\"email\":\"input#email-input\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  const text = document.body ? document.body.innerText : \"\";\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step };",
           "statusText": "Waiting for the sign-in form (or a Ticketmaster block page)"
         }
       },
@@ -334,7 +334,7 @@
           "y": 317.37967194051527
         },
         "config": {
-          "timeoutMs": 30000,
+          "timeoutMs": 20000,
           "selector": "input#email-input",
           "value": "{{identity.email}}",
           "cadenceMs": 90,
@@ -409,7 +409,7 @@
           "y": 406.0619649192602
         },
         "config": {
-          "timeoutMs": 120000,
+          "timeoutMs": 30000,
           "selector": "input#postalCode-input",
           "value": "{{addresses.0.postalCode}}",
           "cadenceMs": 90,
@@ -1687,8 +1687,8 @@
           "y": 720
         },
         "config": {
-          "level": "warn",
-          "message": "The address country is '{{profile.addresses.0.country}}' but this run signs up on {{tmRegion.site}} ({{tmRegion.name}}). Ticketmaster may reject the postal code; use {{tmRegion.name}} addresses for this region."
+          "level": "info",
+          "message": "The address country is '{{profile.addresses.0.country}}' and this run signs up on {{tmRegion.site}} ({{tmRegion.name}}); the sign-up form's country of residence is set to the address country."
         }
       },
       {
@@ -2474,7 +2474,7 @@
         "config": {
           "into": "smsAfterRefresh",
           "statusText": "Waiting for the phone form after the refresh",
-          "script": "const shown = (el) => !!el && el.getClientRects().length > 0;\nconst deadline = Date.now() + 30000;\nwhile (Date.now() < deadline) {\n  if (Array.from(document.querySelectorAll('input[type=\"tel\"]')).some(shown)) return { kind: \"form\" };\n  if (shown(document.querySelector('[data-bdd=\"verify-phone-button\"]'))) return { kind: \"button\" };\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\" };"
+          "script": "const shown = (el) => !!el && el.getClientRects().length > 0;\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  if (Array.from(document.querySelectorAll('input[type=\"tel\"]')).some(shown)) return { kind: \"form\" };\n  if (shown(document.querySelector('[data-bdd=\"verify-phone-button\"]'))) return { kind: \"button\" };\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\" };"
         }
       },
       {
@@ -2631,7 +2631,7 @@
         },
         "config": {
           "into": "tmScreen",
-          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst step = \"after the email address was entered\";\nconst targets = {\"signup\":\"input#firstName-input\",\"password\":\"input#password-input, input[type=\\\"password\\\"]\",\"error\":\"div[data-bdd=\\\"error-banner\\\"]\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 30000;\nwhile (Date.now() < deadline) {\n  const text = document.body ? document.body.innerText : \"\";\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step };",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst step = \"after the email address was entered\";\nconst targets = {\"signup\":\"input#firstName-input\",\"password\":\"input#password-input, input[type=\\\"password\\\"]\",\"error\":\"div[data-bdd=\\\"error-banner\\\"]\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  const text = document.body ? document.body.innerText : \"\";\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step };",
           "statusText": "Waiting for the next page after the email address was entered"
         }
       },
@@ -2657,7 +2657,7 @@
         },
         "config": {
           "into": "tmScreen",
-          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst step = \"after the sign-up form was submitted\";\nconst targets = {\"verify\":\"[data-bdd=\\\"verify-email-button\\\"]\",\"code\":\"input#otp-input-input\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 30000;\nwhile (Date.now() < deadline) {\n  const text = document.body ? document.body.innerText : \"\";\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step };",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst step = \"after the sign-up form was submitted\";\nconst targets = {\"verify\":\"[data-bdd=\\\"verify-email-button\\\"]\",\"code\":\"input#otp-input-input\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  const text = document.body ? document.body.innerText : \"\";\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step };",
           "statusText": "Waiting for the next page after the sign-up form was submitted"
         }
       },
@@ -2683,7 +2683,7 @@
         },
         "config": {
           "into": "tmScreen",
-          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst step = \"after the email code was submitted\";\nconst targets = {\"phone\":\"[data-bdd=\\\"verify-phone-button\\\"]\",\"tel\":\"input[type=\\\"tel\\\"]\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 30000;\nwhile (Date.now() < deadline) {\n  const text = document.body ? document.body.innerText : \"\";\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step };",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst step = \"after the email code was submitted\";\nconst targets = {\"phone\":\"[data-bdd=\\\"verify-phone-button\\\"]\",\"tel\":\"input[type=\\\"tel\\\"]\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  const text = document.body ? document.body.innerText : \"\";\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step };",
           "statusText": "Waiting for the next page after the email code was submitted"
         }
       },
@@ -3742,7 +3742,7 @@
         },
         "config": {
           "into": "tmScreen",
-          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst step = \"after signing in to the unverified account\";\nconst targets = {\"email\":\"[data-bdd=\\\"verify-email-button\\\"]\",\"code\":\"input#otp-input-input\",\"phone\":\"[data-bdd=\\\"verify-phone-button\\\"]\",\"tel\":\"input[type=\\\"tel\\\"]\",\"error\":\"div[data-bdd=\\\"error-banner\\\"]\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 30000;\nwhile (Date.now() < deadline) {\n  const text = document.body ? document.body.innerText : \"\";\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step };",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst step = \"after signing in to the unverified account\";\nconst targets = {\"email\":\"[data-bdd=\\\"verify-email-button\\\"]\",\"code\":\"input#otp-input-input\",\"phone\":\"[data-bdd=\\\"verify-phone-button\\\"]\",\"tel\":\"input[type=\\\"tel\\\"]\",\"error\":\"div[data-bdd=\\\"error-banner\\\"]\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  const text = document.body ? document.body.innerText : \"\";\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step };",
           "statusText": "Waiting for the page after signing in"
         }
       },
@@ -3881,6 +3881,662 @@
         "config": {
           "message": "Signed in to the unverified account {{identity.email}}, but Ticketmaster showed no email or phone verification step within 30 s (page: {{rsUrl}}); left as unverified"
         }
+      },
+      {
+        "id": "n_anti2_check_w0",
+        "kind": "setVar",
+        "position": {
+          "x": 520,
+          "y": 210
+        },
+        "config": {
+          "name": "n_anti2_check_polls",
+          "value": 0
+        }
+      },
+      {
+        "id": "n_anti2_check_wtc",
+        "kind": "tryCatch",
+        "position": {
+          "x": 700,
+          "y": 210
+        },
+        "config": {
+          "catchLog": "The page changed while waiting; checking the new page",
+          "catchLevel": "info"
+        }
+      },
+      {
+        "id": "n_anti2_check_wreset",
+        "kind": "setVar",
+        "position": {
+          "x": 880,
+          "y": 120
+        },
+        "config": {
+          "name": "tmScreen",
+          "value": {
+            "kind": "none",
+            "step": "on the sign-in page"
+          }
+        }
+      },
+      {
+        "id": "n_anti2_check_winc",
+        "kind": "math.incVar",
+        "position": {
+          "x": 880,
+          "y": 210
+        },
+        "config": {
+          "name": "n_anti2_check_polls",
+          "current": "{{n_anti2_check_polls}}",
+          "by": 1
+        }
+      },
+      {
+        "id": "n_anti2_check_wnone",
+        "kind": "branch",
+        "position": {
+          "x": 1060,
+          "y": 210
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^none$"
+        }
+      },
+      {
+        "id": "n_anti2_check_wleft",
+        "kind": "branch",
+        "position": {
+          "x": 1240,
+          "y": 210
+        },
+        "config": {
+          "op": "<",
+          "left": "{{n_anti2_check_polls}}",
+          "right": 12
+        }
+      },
+      {
+        "id": "n_anti2_check_wdwell",
+        "kind": "dwell",
+        "position": {
+          "x": 1240,
+          "y": 120
+        },
+        "config": {
+          "ms": 400
+        }
+      },
+      {
+        "id": "n_bap_email_screen_w0",
+        "kind": "setVar",
+        "position": {
+          "x": 110.4376845199788,
+          "y": 381.2055525367681
+        },
+        "config": {
+          "name": "n_bap_email_screen_polls",
+          "value": 0
+        }
+      },
+      {
+        "id": "n_bap_email_screen_wtc",
+        "kind": "tryCatch",
+        "position": {
+          "x": 290.4376845199788,
+          "y": 381.2055525367681
+        },
+        "config": {
+          "catchLog": "The page changed while waiting; checking the new page",
+          "catchLevel": "info"
+        }
+      },
+      {
+        "id": "n_bap_email_screen_wreset",
+        "kind": "setVar",
+        "position": {
+          "x": 470.4376845199788,
+          "y": 291.2055525367681
+        },
+        "config": {
+          "name": "tmScreen",
+          "value": {
+            "kind": "none",
+            "step": "after the email address was entered"
+          }
+        }
+      },
+      {
+        "id": "n_bap_email_screen_winc",
+        "kind": "math.incVar",
+        "position": {
+          "x": 470.4376845199788,
+          "y": 381.2055525367681
+        },
+        "config": {
+          "name": "n_bap_email_screen_polls",
+          "current": "{{n_bap_email_screen_polls}}",
+          "by": 1
+        }
+      },
+      {
+        "id": "n_bap_email_screen_wnone",
+        "kind": "branch",
+        "position": {
+          "x": 650.4376845199788,
+          "y": 381.2055525367681
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^none$"
+        }
+      },
+      {
+        "id": "n_bap_email_screen_wleft",
+        "kind": "branch",
+        "position": {
+          "x": 830.4376845199788,
+          "y": 381.2055525367681
+        },
+        "config": {
+          "op": "<",
+          "left": "{{n_bap_email_screen_polls}}",
+          "right": 8
+        }
+      },
+      {
+        "id": "n_bap_email_screen_wdwell",
+        "kind": "dwell",
+        "position": {
+          "x": 830.4376845199788,
+          "y": 291.2055525367681
+        },
+        "config": {
+          "ms": 400
+        }
+      },
+      {
+        "id": "n_bap_signup_screen_w0",
+        "kind": "setVar",
+        "position": {
+          "x": 1186.6382505365148,
+          "y": 375.3952982525936
+        },
+        "config": {
+          "name": "n_bap_signup_screen_polls",
+          "value": 0
+        }
+      },
+      {
+        "id": "n_bap_signup_screen_wtc",
+        "kind": "tryCatch",
+        "position": {
+          "x": 1366.6382505365148,
+          "y": 375.3952982525936
+        },
+        "config": {
+          "catchLog": "The page changed while waiting; checking the new page",
+          "catchLevel": "info"
+        }
+      },
+      {
+        "id": "n_bap_signup_screen_wreset",
+        "kind": "setVar",
+        "position": {
+          "x": 1546.6382505365148,
+          "y": 285.3952982525936
+        },
+        "config": {
+          "name": "tmScreen",
+          "value": {
+            "kind": "none",
+            "step": "after the sign-up form was submitted"
+          }
+        }
+      },
+      {
+        "id": "n_bap_signup_screen_winc",
+        "kind": "math.incVar",
+        "position": {
+          "x": 1546.6382505365148,
+          "y": 375.3952982525936
+        },
+        "config": {
+          "name": "n_bap_signup_screen_polls",
+          "current": "{{n_bap_signup_screen_polls}}",
+          "by": 1
+        }
+      },
+      {
+        "id": "n_bap_signup_screen_wnone",
+        "kind": "branch",
+        "position": {
+          "x": 1726.6382505365148,
+          "y": 375.3952982525936
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^none$"
+        }
+      },
+      {
+        "id": "n_bap_signup_screen_wleft",
+        "kind": "branch",
+        "position": {
+          "x": 1906.6382505365148,
+          "y": 375.3952982525936
+        },
+        "config": {
+          "op": "<",
+          "left": "{{n_bap_signup_screen_polls}}",
+          "right": 8
+        }
+      },
+      {
+        "id": "n_bap_signup_screen_wdwell",
+        "kind": "dwell",
+        "position": {
+          "x": 1906.6382505365148,
+          "y": 285.3952982525936
+        },
+        "config": {
+          "ms": 400
+        }
+      },
+      {
+        "id": "n_bap_code_screen_w0",
+        "kind": "setVar",
+        "position": {
+          "x": 662.5191389841776,
+          "y": 467.55138813419205
+        },
+        "config": {
+          "name": "n_bap_code_screen_polls",
+          "value": 0
+        }
+      },
+      {
+        "id": "n_bap_code_screen_wtc",
+        "kind": "tryCatch",
+        "position": {
+          "x": 842.5191389841776,
+          "y": 467.55138813419205
+        },
+        "config": {
+          "catchLog": "The page changed while waiting; checking the new page",
+          "catchLevel": "info"
+        }
+      },
+      {
+        "id": "n_bap_code_screen_wreset",
+        "kind": "setVar",
+        "position": {
+          "x": 1022.5191389841776,
+          "y": 377.55138813419205
+        },
+        "config": {
+          "name": "tmScreen",
+          "value": {
+            "kind": "none",
+            "step": "after the email code was submitted"
+          }
+        }
+      },
+      {
+        "id": "n_bap_code_screen_winc",
+        "kind": "math.incVar",
+        "position": {
+          "x": 1022.5191389841776,
+          "y": 467.55138813419205
+        },
+        "config": {
+          "name": "n_bap_code_screen_polls",
+          "current": "{{n_bap_code_screen_polls}}",
+          "by": 1
+        }
+      },
+      {
+        "id": "n_bap_code_screen_wnone",
+        "kind": "branch",
+        "position": {
+          "x": 1202.5191389841775,
+          "y": 467.55138813419205
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^none$"
+        }
+      },
+      {
+        "id": "n_bap_code_screen_wleft",
+        "kind": "branch",
+        "position": {
+          "x": 1382.5191389841775,
+          "y": 467.55138813419205
+        },
+        "config": {
+          "op": "<",
+          "left": "{{n_bap_code_screen_polls}}",
+          "right": 8
+        }
+      },
+      {
+        "id": "n_bap_code_screen_wdwell",
+        "kind": "dwell",
+        "position": {
+          "x": 1382.5191389841775,
+          "y": 377.55138813419205
+        },
+        "config": {
+          "ms": 400
+        }
+      },
+      {
+        "id": "n_smsblk_find_w0",
+        "kind": "setVar",
+        "position": {
+          "x": 1140,
+          "y": 1080
+        },
+        "config": {
+          "name": "n_smsblk_find_polls",
+          "value": 0
+        }
+      },
+      {
+        "id": "n_smsblk_find_wtc",
+        "kind": "tryCatch",
+        "position": {
+          "x": 1320,
+          "y": 1080
+        },
+        "config": {
+          "catchLog": "The page changed while waiting; checking the new page",
+          "catchLevel": "info"
+        }
+      },
+      {
+        "id": "n_smsblk_find_wreset",
+        "kind": "setVar",
+        "position": {
+          "x": 1500,
+          "y": 990
+        },
+        "config": {
+          "name": "smsAfterRefresh",
+          "value": {
+            "kind": "none"
+          }
+        }
+      },
+      {
+        "id": "n_smsblk_find_winc",
+        "kind": "math.incVar",
+        "position": {
+          "x": 1500,
+          "y": 1080
+        },
+        "config": {
+          "name": "n_smsblk_find_polls",
+          "current": "{{n_smsblk_find_polls}}",
+          "by": 1
+        }
+      },
+      {
+        "id": "n_smsblk_find_wnone",
+        "kind": "branch",
+        "position": {
+          "x": 1680,
+          "y": 1080
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{smsAfterRefresh.kind}}",
+          "right": "^none$"
+        }
+      },
+      {
+        "id": "n_smsblk_find_wleft",
+        "kind": "branch",
+        "position": {
+          "x": 1860,
+          "y": 1080
+        },
+        "config": {
+          "op": "<",
+          "left": "{{n_smsblk_find_polls}}",
+          "right": 8
+        }
+      },
+      {
+        "id": "n_smsblk_find_wdwell",
+        "kind": "dwell",
+        "position": {
+          "x": 1860,
+          "y": 990
+        },
+        "config": {
+          "ms": 400
+        }
+      },
+      {
+        "id": "n_rs_screen_w0",
+        "kind": "setVar",
+        "position": {
+          "x": 1070.4376845199788,
+          "y": 941.2055525367682
+        },
+        "config": {
+          "name": "n_rs_screen_polls",
+          "value": 0
+        }
+      },
+      {
+        "id": "n_rs_screen_wtc",
+        "kind": "tryCatch",
+        "position": {
+          "x": 1250.4376845199788,
+          "y": 941.2055525367682
+        },
+        "config": {
+          "catchLog": "The page changed while waiting; checking the new page",
+          "catchLevel": "info"
+        }
+      },
+      {
+        "id": "n_rs_screen_wreset",
+        "kind": "setVar",
+        "position": {
+          "x": 1430.4376845199788,
+          "y": 851.2055525367682
+        },
+        "config": {
+          "name": "tmScreen",
+          "value": {
+            "kind": "none",
+            "step": "after signing in to the unverified account"
+          }
+        }
+      },
+      {
+        "id": "n_rs_screen_winc",
+        "kind": "math.incVar",
+        "position": {
+          "x": 1430.4376845199788,
+          "y": 941.2055525367682
+        },
+        "config": {
+          "name": "n_rs_screen_polls",
+          "current": "{{n_rs_screen_polls}}",
+          "by": 1
+        }
+      },
+      {
+        "id": "n_rs_screen_wnone",
+        "kind": "branch",
+        "position": {
+          "x": 1610.4376845199788,
+          "y": 941.2055525367682
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^none$"
+        }
+      },
+      {
+        "id": "n_rs_screen_wleft",
+        "kind": "branch",
+        "position": {
+          "x": 1790.4376845199788,
+          "y": 941.2055525367682
+        },
+        "config": {
+          "op": "<",
+          "left": "{{n_rs_screen_polls}}",
+          "right": 8
+        }
+      },
+      {
+        "id": "n_rs_screen_wdwell",
+        "kind": "dwell",
+        "position": {
+          "x": 1790.4376845199788,
+          "y": 851.2055525367682
+        },
+        "config": {
+          "ms": 400
+        }
+      },
+      {
+        "id": "n_email_tc",
+        "kind": "tryCatch",
+        "position": {
+          "x": 774.161804327166,
+          "y": 437.37967194051527
+        },
+        "config": {
+          "catchLog": "The email field did not show ({{LAST_ERROR}})",
+          "catchLevel": "warn"
+        }
+      },
+      {
+        "id": "n_email_failed",
+        "kind": "branch",
+        "position": {
+          "x": 954.161804327166,
+          "y": 437.37967194051527
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{WAS_ERROR}}"
+        }
+      },
+      {
+        "id": "n_email_left",
+        "kind": "branch",
+        "position": {
+          "x": 1134.161804327166,
+          "y": 437.37967194051527
+        },
+        "config": {
+          "op": "<",
+          "left": "{{emailFillTries}}",
+          "right": 1
+        }
+      },
+      {
+        "id": "n_email_inc",
+        "kind": "math.incVar",
+        "position": {
+          "x": 1314.161804327166,
+          "y": 437.37967194051527
+        },
+        "config": {
+          "name": "emailFillTries",
+          "current": "{{emailFillTries}}",
+          "by": 1
+        }
+      },
+      {
+        "id": "n_email_again_log",
+        "kind": "log",
+        "position": {
+          "x": 1494.161804327166,
+          "y": 437.37967194051527
+        },
+        "config": {
+          "level": "info",
+          "message": "Waiting for the sign-in page again before entering the email address"
+        }
+      },
+      {
+        "id": "n_email_fail",
+        "kind": "fail",
+        "position": {
+          "x": 1134.161804327166,
+          "y": 557.3796719405152
+        },
+        "config": {
+          "message": "The sign-in page did not show the email field ({{LAST_ERROR}})"
+        }
+      },
+      {
+        "id": "n_email_tries0",
+        "kind": "setVar",
+        "position": {
+          "x": 772,
+          "y": 431
+        },
+        "config": {
+          "name": "emailFillTries",
+          "value": 0
+        }
+      },
+      {
+        "id": "n_zip_check",
+        "kind": "evaluate",
+        "position": {
+          "x": 771.0454078308277,
+          "y": 286.0619649192602
+        },
+        "config": {
+          "into": "zipField",
+          "progress": false,
+          "script": "const shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 3000;\nlet el = null;\nwhile (Date.now() < deadline) {\n  el = document.querySelector(\"input#postalCode-input, input[name=\\\"postalCode\\\"]\");\n  if (shown(el) && !el.disabled && !el.readOnly && el.getAttribute(\"aria-disabled\") !== \"true\") return { state: \"open\" };\n  await new Promise((r) => setTimeout(r, 250));\n}\nreturn { state: !el ? \"absent\" : shown(el) ? \"switched off\" : \"hidden\" };"
+        }
+      },
+      {
+        "id": "n_zip_open",
+        "kind": "branch",
+        "position": {
+          "x": 951.0454078308277,
+          "y": 286.0619649192602
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{zipField.state}}",
+          "right": "^open$"
+        }
+      },
+      {
+        "id": "n_zip_skip_log",
+        "kind": "log",
+        "position": {
+          "x": 1131.0454078308276,
+          "y": 286.0619649192602
+        },
+        "config": {
+          "level": "info",
+          "message": "Postal code: the field is {{zipField.state}} for this country of residence; skipping it"
+        }
       }
     ],
     "edges": [
@@ -3954,13 +4610,7 @@
         "id": "e_ddgvdthk",
         "from": "n_signin_tc",
         "fromPort": "exit",
-        "to": "n_anti2_check"
-      },
-      {
-        "id": "e_anti2_next",
-        "from": "n_anti2_check",
-        "fromPort": "next",
-        "to": "n_anti2_branch"
+        "to": "n_anti2_check_w0"
       },
       {
         "id": "e_anti2_paused",
@@ -3979,12 +4629,6 @@
         "from": "n_anti2_branch",
         "fromPort": "false",
         "to": "n_cmp_email_find"
-      },
-      {
-        "id": "e_u0vd0jts",
-        "from": "n_4ztsjjj0",
-        "fromPort": "next",
-        "to": "n_tzhd7i6s"
       },
       {
         "id": "e_8ljtkry1",
@@ -4902,13 +5546,7 @@
         "id": "e_n_smsblk_reload_next",
         "from": "n_smsblk_reload",
         "fromPort": "next",
-        "to": "n_smsblk_find"
-      },
-      {
-        "id": "e_n_smsblk_find_next",
-        "from": "n_smsblk_find",
-        "fromPort": "next",
-        "to": "n_smsblk_kind2"
+        "to": "n_smsblk_find_w0"
       },
       {
         "id": "e_n_smsblk_kind2_true",
@@ -5004,13 +5642,7 @@
         "id": "e_n_tzhd7i6s_next",
         "from": "n_tzhd7i6s",
         "fromPort": "next",
-        "to": "n_bap_email_screen"
-      },
-      {
-        "id": "e_n_bap_email_screen_next",
-        "from": "n_bap_email_screen",
-        "fromPort": "next",
-        "to": "n_bap_email_blocked"
+        "to": "n_bap_email_screen_w0"
       },
       {
         "id": "e_n_bap_email_blocked_true",
@@ -5022,13 +5654,7 @@
         "id": "e_n_c0qokk55_next",
         "from": "n_c0qokk55",
         "fromPort": "next",
-        "to": "n_bap_signup_screen"
-      },
-      {
-        "id": "e_n_bap_signup_screen_next",
-        "from": "n_bap_signup_screen",
-        "fromPort": "next",
-        "to": "n_bap_signup_blocked"
+        "to": "n_bap_signup_screen_w0"
       },
       {
         "id": "e_n_bap_signup_blocked_true",
@@ -5046,13 +5672,7 @@
         "id": "e_n_o5xqn2dg_next",
         "from": "n_o5xqn2dg",
         "fromPort": "next",
-        "to": "n_bap_code_screen"
-      },
-      {
-        "id": "e_n_bap_code_screen_next",
-        "from": "n_bap_code_screen",
-        "fromPort": "next",
-        "to": "n_bap_code_blocked"
+        "to": "n_bap_code_screen_w0"
       },
       {
         "id": "e_n_bap_code_blocked_true",
@@ -5082,7 +5702,7 @@
         "id": "e_n_cmp_email_branch_false",
         "from": "n_cmp_email_branch",
         "fromPort": "false",
-        "to": "n_4ztsjjj0"
+        "to": "n_email_tc"
       },
       {
         "id": "e_n_cmp_email_click_next",
@@ -5100,7 +5720,7 @@
         "id": "e_n_cmp_email_settle_next",
         "from": "n_cmp_email_settle",
         "fromPort": "next",
-        "to": "n_4ztsjjj0"
+        "to": "n_email_tc"
       },
       {
         "id": "e_n_cmp_signup_find_next",
@@ -5418,7 +6038,7 @@
         "id": "e_n_res_tc_exit",
         "from": "n_res_tc",
         "fromPort": "exit",
-        "to": "n_tgnrdtny"
+        "to": "n_zip_check"
       },
       {
         "id": "e_n_res_plan_next",
@@ -5545,12 +6165,6 @@
         "from": "n_acct_pw0",
         "fromPort": "next",
         "to": "n_acct_resume0"
-      },
-      {
-        "id": "e_n_acct_resume0_next",
-        "from": "n_acct_resume0",
-        "fromPort": "next",
-        "to": "n_region_pick"
       },
       {
         "id": "e_n_pre_branch_true",
@@ -5694,13 +6308,7 @@
         "id": "e_n_rs_submit_next",
         "from": "n_rs_submit",
         "fromPort": "next",
-        "to": "n_rs_screen"
-      },
-      {
-        "id": "e_n_rs_screen_next",
-        "from": "n_rs_screen",
-        "fromPort": "next",
-        "to": "n_rs_blocked"
+        "to": "n_rs_screen_w0"
       },
       {
         "id": "e_n_rs_blocked_true",
@@ -5785,13 +6393,499 @@
         "from": "n_rs_none_url",
         "fromPort": "next",
         "to": "n_rs_none_fail"
+      },
+      {
+        "id": "e_n_anti2_check_w0_next",
+        "from": "n_anti2_check_w0",
+        "fromPort": "next",
+        "to": "n_anti2_check_wtc"
+      },
+      {
+        "id": "e_n_anti2_check_wtc_loop",
+        "from": "n_anti2_check_wtc",
+        "fromPort": "loop",
+        "to": "n_anti2_check"
+      },
+      {
+        "id": "e_n_anti2_check_next",
+        "from": "n_anti2_check",
+        "fromPort": "next",
+        "to": "n_anti2_check_wtc"
+      },
+      {
+        "id": "e_n_anti2_check_wtc_catch",
+        "from": "n_anti2_check_wtc",
+        "fromPort": "catch",
+        "to": "n_anti2_check_wreset"
+      },
+      {
+        "id": "e_n_anti2_check_wtc_exit",
+        "from": "n_anti2_check_wtc",
+        "fromPort": "exit",
+        "to": "n_anti2_check_winc"
+      },
+      {
+        "id": "e_n_anti2_check_winc_next",
+        "from": "n_anti2_check_winc",
+        "fromPort": "next",
+        "to": "n_anti2_check_wnone"
+      },
+      {
+        "id": "e_n_anti2_check_wnone_false",
+        "from": "n_anti2_check_wnone",
+        "fromPort": "false",
+        "to": "n_anti2_branch"
+      },
+      {
+        "id": "e_n_anti2_check_wnone_true",
+        "from": "n_anti2_check_wnone",
+        "fromPort": "true",
+        "to": "n_anti2_check_wleft"
+      },
+      {
+        "id": "e_n_anti2_check_wleft_true",
+        "from": "n_anti2_check_wleft",
+        "fromPort": "true",
+        "to": "n_anti2_check_wdwell"
+      },
+      {
+        "id": "e_n_anti2_check_wdwell_next",
+        "from": "n_anti2_check_wdwell",
+        "fromPort": "next",
+        "to": "n_anti2_check_wtc"
+      },
+      {
+        "id": "e_n_anti2_check_wleft_false",
+        "from": "n_anti2_check_wleft",
+        "fromPort": "false",
+        "to": "n_anti2_branch"
+      },
+      {
+        "id": "e_n_bap_email_screen_w0_next",
+        "from": "n_bap_email_screen_w0",
+        "fromPort": "next",
+        "to": "n_bap_email_screen_wtc"
+      },
+      {
+        "id": "e_n_bap_email_screen_wtc_loop",
+        "from": "n_bap_email_screen_wtc",
+        "fromPort": "loop",
+        "to": "n_bap_email_screen"
+      },
+      {
+        "id": "e_n_bap_email_screen_next_2",
+        "from": "n_bap_email_screen",
+        "fromPort": "next",
+        "to": "n_bap_email_screen_wtc"
+      },
+      {
+        "id": "e_n_bap_email_screen_wtc_catch",
+        "from": "n_bap_email_screen_wtc",
+        "fromPort": "catch",
+        "to": "n_bap_email_screen_wreset"
+      },
+      {
+        "id": "e_n_bap_email_screen_wtc_exit",
+        "from": "n_bap_email_screen_wtc",
+        "fromPort": "exit",
+        "to": "n_bap_email_screen_winc"
+      },
+      {
+        "id": "e_n_bap_email_screen_winc_next",
+        "from": "n_bap_email_screen_winc",
+        "fromPort": "next",
+        "to": "n_bap_email_screen_wnone"
+      },
+      {
+        "id": "e_n_bap_email_screen_wnone_false",
+        "from": "n_bap_email_screen_wnone",
+        "fromPort": "false",
+        "to": "n_bap_email_blocked"
+      },
+      {
+        "id": "e_n_bap_email_screen_wnone_true",
+        "from": "n_bap_email_screen_wnone",
+        "fromPort": "true",
+        "to": "n_bap_email_screen_wleft"
+      },
+      {
+        "id": "e_n_bap_email_screen_wleft_true",
+        "from": "n_bap_email_screen_wleft",
+        "fromPort": "true",
+        "to": "n_bap_email_screen_wdwell"
+      },
+      {
+        "id": "e_n_bap_email_screen_wdwell_next",
+        "from": "n_bap_email_screen_wdwell",
+        "fromPort": "next",
+        "to": "n_bap_email_screen_wtc"
+      },
+      {
+        "id": "e_n_bap_email_screen_wleft_false",
+        "from": "n_bap_email_screen_wleft",
+        "fromPort": "false",
+        "to": "n_bap_email_blocked"
+      },
+      {
+        "id": "e_n_bap_signup_screen_w0_next",
+        "from": "n_bap_signup_screen_w0",
+        "fromPort": "next",
+        "to": "n_bap_signup_screen_wtc"
+      },
+      {
+        "id": "e_n_bap_signup_screen_wtc_loop",
+        "from": "n_bap_signup_screen_wtc",
+        "fromPort": "loop",
+        "to": "n_bap_signup_screen"
+      },
+      {
+        "id": "e_n_bap_signup_screen_next_2",
+        "from": "n_bap_signup_screen",
+        "fromPort": "next",
+        "to": "n_bap_signup_screen_wtc"
+      },
+      {
+        "id": "e_n_bap_signup_screen_wtc_catch",
+        "from": "n_bap_signup_screen_wtc",
+        "fromPort": "catch",
+        "to": "n_bap_signup_screen_wreset"
+      },
+      {
+        "id": "e_n_bap_signup_screen_wtc_exit",
+        "from": "n_bap_signup_screen_wtc",
+        "fromPort": "exit",
+        "to": "n_bap_signup_screen_winc"
+      },
+      {
+        "id": "e_n_bap_signup_screen_winc_next",
+        "from": "n_bap_signup_screen_winc",
+        "fromPort": "next",
+        "to": "n_bap_signup_screen_wnone"
+      },
+      {
+        "id": "e_n_bap_signup_screen_wnone_false",
+        "from": "n_bap_signup_screen_wnone",
+        "fromPort": "false",
+        "to": "n_bap_signup_blocked"
+      },
+      {
+        "id": "e_n_bap_signup_screen_wnone_true",
+        "from": "n_bap_signup_screen_wnone",
+        "fromPort": "true",
+        "to": "n_bap_signup_screen_wleft"
+      },
+      {
+        "id": "e_n_bap_signup_screen_wleft_true",
+        "from": "n_bap_signup_screen_wleft",
+        "fromPort": "true",
+        "to": "n_bap_signup_screen_wdwell"
+      },
+      {
+        "id": "e_n_bap_signup_screen_wdwell_next",
+        "from": "n_bap_signup_screen_wdwell",
+        "fromPort": "next",
+        "to": "n_bap_signup_screen_wtc"
+      },
+      {
+        "id": "e_n_bap_signup_screen_wleft_false",
+        "from": "n_bap_signup_screen_wleft",
+        "fromPort": "false",
+        "to": "n_bap_signup_blocked"
+      },
+      {
+        "id": "e_n_bap_code_screen_w0_next",
+        "from": "n_bap_code_screen_w0",
+        "fromPort": "next",
+        "to": "n_bap_code_screen_wtc"
+      },
+      {
+        "id": "e_n_bap_code_screen_wtc_loop",
+        "from": "n_bap_code_screen_wtc",
+        "fromPort": "loop",
+        "to": "n_bap_code_screen"
+      },
+      {
+        "id": "e_n_bap_code_screen_next_2",
+        "from": "n_bap_code_screen",
+        "fromPort": "next",
+        "to": "n_bap_code_screen_wtc"
+      },
+      {
+        "id": "e_n_bap_code_screen_wtc_catch",
+        "from": "n_bap_code_screen_wtc",
+        "fromPort": "catch",
+        "to": "n_bap_code_screen_wreset"
+      },
+      {
+        "id": "e_n_bap_code_screen_wtc_exit",
+        "from": "n_bap_code_screen_wtc",
+        "fromPort": "exit",
+        "to": "n_bap_code_screen_winc"
+      },
+      {
+        "id": "e_n_bap_code_screen_winc_next",
+        "from": "n_bap_code_screen_winc",
+        "fromPort": "next",
+        "to": "n_bap_code_screen_wnone"
+      },
+      {
+        "id": "e_n_bap_code_screen_wnone_false",
+        "from": "n_bap_code_screen_wnone",
+        "fromPort": "false",
+        "to": "n_bap_code_blocked"
+      },
+      {
+        "id": "e_n_bap_code_screen_wnone_true",
+        "from": "n_bap_code_screen_wnone",
+        "fromPort": "true",
+        "to": "n_bap_code_screen_wleft"
+      },
+      {
+        "id": "e_n_bap_code_screen_wleft_true",
+        "from": "n_bap_code_screen_wleft",
+        "fromPort": "true",
+        "to": "n_bap_code_screen_wdwell"
+      },
+      {
+        "id": "e_n_bap_code_screen_wdwell_next",
+        "from": "n_bap_code_screen_wdwell",
+        "fromPort": "next",
+        "to": "n_bap_code_screen_wtc"
+      },
+      {
+        "id": "e_n_bap_code_screen_wleft_false",
+        "from": "n_bap_code_screen_wleft",
+        "fromPort": "false",
+        "to": "n_bap_code_blocked"
+      },
+      {
+        "id": "e_n_smsblk_find_w0_next",
+        "from": "n_smsblk_find_w0",
+        "fromPort": "next",
+        "to": "n_smsblk_find_wtc"
+      },
+      {
+        "id": "e_n_smsblk_find_wtc_loop",
+        "from": "n_smsblk_find_wtc",
+        "fromPort": "loop",
+        "to": "n_smsblk_find"
+      },
+      {
+        "id": "e_n_smsblk_find_next_2",
+        "from": "n_smsblk_find",
+        "fromPort": "next",
+        "to": "n_smsblk_find_wtc"
+      },
+      {
+        "id": "e_n_smsblk_find_wtc_catch",
+        "from": "n_smsblk_find_wtc",
+        "fromPort": "catch",
+        "to": "n_smsblk_find_wreset"
+      },
+      {
+        "id": "e_n_smsblk_find_wtc_exit",
+        "from": "n_smsblk_find_wtc",
+        "fromPort": "exit",
+        "to": "n_smsblk_find_winc"
+      },
+      {
+        "id": "e_n_smsblk_find_winc_next",
+        "from": "n_smsblk_find_winc",
+        "fromPort": "next",
+        "to": "n_smsblk_find_wnone"
+      },
+      {
+        "id": "e_n_smsblk_find_wnone_false",
+        "from": "n_smsblk_find_wnone",
+        "fromPort": "false",
+        "to": "n_smsblk_kind2"
+      },
+      {
+        "id": "e_n_smsblk_find_wnone_true",
+        "from": "n_smsblk_find_wnone",
+        "fromPort": "true",
+        "to": "n_smsblk_find_wleft"
+      },
+      {
+        "id": "e_n_smsblk_find_wleft_true",
+        "from": "n_smsblk_find_wleft",
+        "fromPort": "true",
+        "to": "n_smsblk_find_wdwell"
+      },
+      {
+        "id": "e_n_smsblk_find_wdwell_next",
+        "from": "n_smsblk_find_wdwell",
+        "fromPort": "next",
+        "to": "n_smsblk_find_wtc"
+      },
+      {
+        "id": "e_n_smsblk_find_wleft_false",
+        "from": "n_smsblk_find_wleft",
+        "fromPort": "false",
+        "to": "n_smsblk_kind2"
+      },
+      {
+        "id": "e_n_rs_screen_w0_next",
+        "from": "n_rs_screen_w0",
+        "fromPort": "next",
+        "to": "n_rs_screen_wtc"
+      },
+      {
+        "id": "e_n_rs_screen_wtc_loop",
+        "from": "n_rs_screen_wtc",
+        "fromPort": "loop",
+        "to": "n_rs_screen"
+      },
+      {
+        "id": "e_n_rs_screen_next_2",
+        "from": "n_rs_screen",
+        "fromPort": "next",
+        "to": "n_rs_screen_wtc"
+      },
+      {
+        "id": "e_n_rs_screen_wtc_catch",
+        "from": "n_rs_screen_wtc",
+        "fromPort": "catch",
+        "to": "n_rs_screen_wreset"
+      },
+      {
+        "id": "e_n_rs_screen_wtc_exit",
+        "from": "n_rs_screen_wtc",
+        "fromPort": "exit",
+        "to": "n_rs_screen_winc"
+      },
+      {
+        "id": "e_n_rs_screen_winc_next",
+        "from": "n_rs_screen_winc",
+        "fromPort": "next",
+        "to": "n_rs_screen_wnone"
+      },
+      {
+        "id": "e_n_rs_screen_wnone_false",
+        "from": "n_rs_screen_wnone",
+        "fromPort": "false",
+        "to": "n_rs_blocked"
+      },
+      {
+        "id": "e_n_rs_screen_wnone_true",
+        "from": "n_rs_screen_wnone",
+        "fromPort": "true",
+        "to": "n_rs_screen_wleft"
+      },
+      {
+        "id": "e_n_rs_screen_wleft_true",
+        "from": "n_rs_screen_wleft",
+        "fromPort": "true",
+        "to": "n_rs_screen_wdwell"
+      },
+      {
+        "id": "e_n_rs_screen_wdwell_next",
+        "from": "n_rs_screen_wdwell",
+        "fromPort": "next",
+        "to": "n_rs_screen_wtc"
+      },
+      {
+        "id": "e_n_rs_screen_wleft_false",
+        "from": "n_rs_screen_wleft",
+        "fromPort": "false",
+        "to": "n_rs_blocked"
+      },
+      {
+        "id": "e_n_email_tc_loop",
+        "from": "n_email_tc",
+        "fromPort": "loop",
+        "to": "n_4ztsjjj0"
+      },
+      {
+        "id": "e_n_4ztsjjj0_next",
+        "from": "n_4ztsjjj0",
+        "fromPort": "next",
+        "to": "n_email_tc"
+      },
+      {
+        "id": "e_n_email_tc_exit",
+        "from": "n_email_tc",
+        "fromPort": "exit",
+        "to": "n_email_failed"
+      },
+      {
+        "id": "e_n_email_failed_false",
+        "from": "n_email_failed",
+        "fromPort": "false",
+        "to": "n_tzhd7i6s"
+      },
+      {
+        "id": "e_n_email_failed_true",
+        "from": "n_email_failed",
+        "fromPort": "true",
+        "to": "n_email_left"
+      },
+      {
+        "id": "e_n_email_left_false",
+        "from": "n_email_left",
+        "fromPort": "false",
+        "to": "n_email_fail"
+      },
+      {
+        "id": "e_n_email_left_true",
+        "from": "n_email_left",
+        "fromPort": "true",
+        "to": "n_email_inc"
+      },
+      {
+        "id": "e_n_email_inc_next",
+        "from": "n_email_inc",
+        "fromPort": "next",
+        "to": "n_email_again_log"
+      },
+      {
+        "id": "e_n_email_again_log_next",
+        "from": "n_email_again_log",
+        "fromPort": "next",
+        "to": "n_anti2_check_w0"
+      },
+      {
+        "id": "e_n_acct_resume0_next_2",
+        "from": "n_acct_resume0",
+        "fromPort": "next",
+        "to": "n_email_tries0"
+      },
+      {
+        "id": "e_n_email_tries0_next",
+        "from": "n_email_tries0",
+        "fromPort": "next",
+        "to": "n_region_pick"
+      },
+      {
+        "id": "e_n_zip_check_next",
+        "from": "n_zip_check",
+        "fromPort": "next",
+        "to": "n_zip_open"
+      },
+      {
+        "id": "e_n_zip_open_true",
+        "from": "n_zip_open",
+        "fromPort": "true",
+        "to": "n_tgnrdtny"
+      },
+      {
+        "id": "e_n_zip_open_false",
+        "from": "n_zip_open",
+        "fromPort": "false",
+        "to": "n_zip_skip_log"
+      },
+      {
+        "id": "e_n_zip_skip_log_next",
+        "from": "n_zip_skip_log",
+        "fromPort": "next",
+        "to": "n_v4hxs2nq"
       }
     ],
     "start": "n_1",
     "author": {
       "name": "Sete_",
       "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
-      "signature": "4v1cybpVNoK6cE17j7uIFLoxdbFIuQgkTJkcLuP5uGtDw5Bh9zTWJiwpotisb8R2A9kDkkpEb8pmmdMwOcARDg=="
+      "signature": "DUWf73DVJjBdQKYec3Bubr57qvcV2fhuFUg38TEUlzEzjMC6OU9P/VAe6HmBsyU1doc8XBMyRHLWOBBdcj6ICQ=="
     }
   }
 }

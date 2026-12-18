@@ -16,19 +16,21 @@ const original = JSON.parse(fs.readFileSync(path.join(__dirname, '../tasks/tm.ar
 
 // From the country step through the postal code fill; then "passed".
 const graph = structuredClone(original);
+// Through the postal code fill (0.4.6: or its skip notice); then "passed".
+const STOP = 'n_tgnrdtny', SKIP = 'n_zip_skip_log';
 const keep = new Set(), queue = ['n_res_tc'];
 while (queue.length) {
   const id = queue.shift();
   if (keep.has(id)) continue;
   keep.add(id);
-  if (id === 'n_tgnrdtny') continue;
+  if (id === STOP || id === SKIP) continue;
   for (const e of graph.edges) if (e.from === id) queue.push(e.to);
 }
 graph.start = 'n_res_tc';
 graph.nodes = graph.nodes.filter(n => keep.has(n.id));
 graph.nodes.push({ id: 'passed', kind: 'noop', config: {}, position: { x: 0, y: 0 } });
-graph.edges = graph.edges.filter(e => keep.has(e.from) && e.from !== 'n_tgnrdtny' && keep.has(e.to));
-graph.edges.push({ id: 'fixture_passed', from: 'n_tgnrdtny', fromPort: 'next', to: 'passed' });
+graph.edges = graph.edges.filter(e => keep.has(e.from) && e.from !== STOP && e.from !== SKIP && keep.has(e.to));
+graph.edges.push({ id: 'fixture_passed', from: STOP, fromPort: 'next', to: 'passed' });
 for (const n of graph.nodes) {
   if (n.config.timeoutMs) n.config.timeoutMs = 3000;
   if (['fill', 'select'].includes(n.kind)) n.config.instant = true;

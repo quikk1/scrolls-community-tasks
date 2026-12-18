@@ -70,7 +70,7 @@ const run = async (graph, task) => {
   console.log('PASS saves use the account id and its password; Task option; status texts are plain');
 
   // ---- Database check.
-  const pre = sub('n_acct_id0', new Set([...ids('n_acct_'), 'n_pre_tc', 'n_pre_pick', 'n_pre_branch', 'n_pre_fail', ...ids('n_rs_')]), { n_region_pick: 'region', n_2: 'open' });
+  const pre = sub('n_acct_id0', new Set([...ids('n_acct_'), ...ids('n_email_tries0'), 'n_pre_tc', 'n_pre_pick', 'n_pre_branch', 'n_pre_fail', ...ids('n_rs_')]), { n_region_pick: 'region', n_2: 'open' });
   pre.edges = pre.edges.map(e => (e.to === 'mark_region' ? { ...e, to: 'n_pre_tc' } : e));
   const check = async (row, taskValue) => { dbRow = row; return run(pre, makeTask(page, { task: taskValue }, {})); };
 

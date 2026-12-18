@@ -22,8 +22,10 @@ registerNode({ kind: 'accounts.save', execute: async ({ config, resolve }) => { 
 // would follow it is replaced by a "passed" marker.
 const sub = (screen, branch, next) => {
   const graph = structuredClone(original);
-  const keep = new Set([screen, branch, 'n_bap_fail', 'n_bap_keep', 'n_bap_keep_log', 'n_anti2_evidence', 'n_anti_fail']);
-  graph.start = screen;
+  // 0.4.6: each wait is a loop of short checks (screen_w*).
+  const loop = original.nodes.map(n => n.id).filter(id => id.startsWith(`${screen}_w`));
+  const keep = new Set([screen, ...loop, branch, 'n_bap_fail', 'n_bap_keep', 'n_bap_keep_log', 'n_anti2_evidence', 'n_anti_fail']);
+  graph.start = loop.length ? `${screen}_w0` : screen;
   graph.nodes = graph.nodes.filter(n => keep.has(n.id));
   graph.nodes.push({ id: 'passed', kind: 'noop', config: {}, position: { x: 0, y: 0 } });
   graph.edges = graph.edges.filter(e => keep.has(e.from) && (keep.has(e.to) || e.to === next)).map(e => e.to === next ? { ...e, to: 'passed' } : e);

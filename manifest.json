@@ -7,7 +7,7 @@
       "id": "tm",
       "name": "Ticketmaster Account Generator",
       "description": "Ticketmaster account generator for 23 Ticketmaster sites (US, Canada, Mexico, UK, Ireland, France, Germany and the rest of Europe, Australia, New Zealand, UAE, South Africa): pick the region, then signup -> email verification -> SMS verification, then confirms the signed-in account (email + phone verified) from the identity token and saves the session cookies with the account under that region's site. Emails already saved as unverified are signed in with their saved password and finished.",
-      "version": "0.4.5",
+      "version": "0.4.6",
       "author": {
         "name": "Sete_",
         "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E="

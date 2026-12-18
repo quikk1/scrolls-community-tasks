@@ -20,11 +20,14 @@ const original = JSON.parse(fs.readFileSync(path.join(__dirname, '../tasks/tm.ar
     assert(await page.locator('text=/Access Denied|browsing activity|Reference #/i').count(), 'old guard matches hidden block markup');
     for (const prefix of ['anti', 'anti2']) {
       const graph = structuredClone(original);
-      graph.start = `n_${prefix}_check`;
-      const ids = new Set([graph.start, `n_${prefix}_branch`, `n_${prefix}_evidence`, 'n_anti_fail']);
+      const check = `n_${prefix}_check`;
+      // 0.4.6: the sign-in wait is a loop of short checks (check_w*).
+      const loop = original.nodes.map(n => n.id).filter(id => id.startsWith(`${check}_w`));
+      graph.start = loop.length ? `${check}_w0` : check;
+      const ids = new Set([check, ...loop, `n_${prefix}_branch`, `n_${prefix}_evidence`, 'n_anti_fail']);
       graph.nodes = graph.nodes.filter(node => ids.has(node.id));
       graph.nodes.push({ id: 'passed', kind: 'noop', config: {}, position: { x: 0, y: 0 } });
-      graph.edges = graph.edges.filter(edge => ids.has(edge.from)).map(edge => edge.fromPort === 'false' ? { ...edge, to: 'passed' } : edge);
+      graph.edges = graph.edges.filter(edge => ids.has(edge.from)).map(edge => edge.fromPort === 'false' && !ids.has(edge.to) ? { ...edge, to: 'passed' } : edge);
       for (const node of graph.nodes) if (node.config.timeoutMs) node.config.timeoutMs = 100;
       // The sign-in check is a waiting script (0.4.3): give up after 1 s here.
       for (const node of graph.nodes) if (node.kind === 'evaluate') node.config.script = node.config.script.replace(/Date\.now\(\) \+ \d+/, 'Date.now() + 1000');

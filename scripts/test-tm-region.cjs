@@ -86,8 +86,8 @@ console.log('PASS run schema region select');
     const ca = await scenario({ region: 'CA', country: 'US', site: 'ticketmaster.ca' });
     assert.ifError(ca.error);
     assert.equal(calls.saves[0].site, 'ticketmaster.ca');
-    assert.ok(ca.logs.some(l => l.level === 'warn' && /address country is 'US'.*ticketmaster\.ca/.test(l.text)), 'mismatched address warns');
-    console.log('PASS Canada with a US address: runs, warns about the postal code');
+    assert.ok(ca.logs.some(l => /address country is 'US'.*ticketmaster\.ca.*country of residence/.test(l.text)), 'mismatched address is noted');
+    console.log('PASS Canada with a US address: runs, notes the country of residence');
 
     const legacy = await scenario({ region: undefined, country: 'United States', site: 'ticketmaster.com' });
     assert.ifError(legacy.error);
