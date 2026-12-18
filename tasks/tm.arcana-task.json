@@ -1,6 +1,6 @@
 {
   "format": "arcana-task/v1",
-  "exportedAt": "2026-12-18T16:32:18.978Z",
+  "exportedAt": "2026-12-18T17:31:45.649Z",
   "graph": {
     "schemaVersion": 1,
     "metadata": {
@@ -22,7 +22,7 @@
       "imap",
       "sms"
     ],
-    "version": "0.4.4",
+    "version": "0.4.5",
     "variables": [],
     "runSchema": {
       "schemaVersion": 1,
@@ -83,7 +83,7 @@
           "type": "section",
           "id": "about",
           "label": "One account per address and email",
-          "hint": "Creates and verifies one Ticketmaster account per run on the region chosen below, then saves it to the Database. Pair addresses on Identity with emails on Email; Run limit on the Email tab caps how many emails this batch takes, and Order shuffles them first. The SMS tab picks the number provider, its service and country, and the price cap. If the phone cannot be verified (Ticketmaster refuses up to 3 rented numbers, or no code arrives), the account is still saved to the Database as unverified, with its session."
+          "hint": "Creates and verifies one Ticketmaster account per run on the region chosen below, then saves it to the Database. Pair addresses on Identity with emails on Email; Run limit on the Email tab caps how many emails this batch takes, and Order shuffles them first. The SMS tab picks the number provider, its service and country, and the price cap. If the phone cannot be verified (Ticketmaster refuses up to 3 rented numbers, or no code arrives), the account is still saved to the Database as unverified, with its session. Emails already saved as unverified are signed in and finished instead of skipped."
         },
         {
           "id": "region",
@@ -208,6 +208,23 @@
             }
           ],
           "hint": "The Ticketmaster site the account is created on. Pick addresses from the same country on the Identity tab, since Ticketmaster checks the postal code, and prefer proxies in that country. Accounts are saved to the Database under that site, with its session cookies."
+        },
+        {
+          "id": "task",
+          "type": "select",
+          "label": "Task",
+          "default": "create",
+          "options": [
+            {
+              "value": "create",
+              "label": "Create accounts and finish unverified ones"
+            },
+            {
+              "value": "finish",
+              "label": "Only finish unverified accounts"
+            }
+          ],
+          "hint": "An email already saved in the Database as unverified for this region (created, but its email or phone was not verified) is signed in with its saved password and finished: email code, then phone, then saved as verified. \"Only finish\" skips emails without such an account and signs up nobody. Put those accounts' emails on the Email tab."
         }
       ]
     },
@@ -230,7 +247,7 @@
         },
         "config": {
           "url": "https://www.{{tmRegion.site}}/",
-          "statusText": "Opening {{tmRegion.site}}"
+          "statusText": "Opening the Ticketmaster site"
         }
       },
       {
@@ -654,7 +671,7 @@
           "url": "https://www.{{tmRegion.site}}/",
           "waitUntil": "domcontentloaded",
           "timeoutMs": 60000,
-          "statusText": "Opening {{tmRegion.site}} to confirm the signed-in account"
+          "statusText": "Opening the Ticketmaster site to confirm the signed-in account"
         }
       },
       {
@@ -704,12 +721,13 @@
         },
         "config": {
           "email": "{{identity.email}}",
-          "password": "{{identity.password}}",
+          "password": "{{tmPassword}}",
           "status": "verified",
           "site": "{{tmRegion.site}}",
           "session": true,
           "statusText": "Saving the verified account and its browser session",
-          "notes": "Created on {{tmRegion.site}} ({{tmRegion.name}})"
+          "notes": "Created on {{tmRegion.site}} ({{tmRegion.name}})",
+          "id": "{{tmAccountId}}"
         }
       },
       {
@@ -1812,7 +1830,7 @@
           "force": false,
           "timeoutMs": 15000,
           "selector": "[role=\"option\"]:visible >> nth={{phonePick.index}}",
-          "statusText": "Phone country: selecting {{phonePick.text}}"
+          "statusText": "Phone country: selecting it in the menu"
         }
       },
       {
@@ -1826,7 +1844,7 @@
           "selector": "[aria-haspopup=\"listbox\"][aria-expanded=\"false\"]:visible:has-text(\"{{phonePick.confirm}}\")",
           "state": "visible",
           "timeoutMs": 10000,
-          "statusText": "Phone country: confirming {{phonePick.confirm}} is selected before renting a number"
+          "statusText": "Phone country: confirming the selection before renting a number"
         }
       },
       {
@@ -2081,12 +2099,13 @@
         },
         "config": {
           "email": "{{identity.email}}",
-          "password": "{{identity.password}}",
+          "password": "{{tmPassword}}",
           "status": "unverified",
           "site": "{{tmRegion.site}}",
           "session": true,
           "notes": "Created on {{tmRegion.site}} ({{tmRegion.name}}); email verified, phone NOT verified after {{phoneNumbersTried}} number(s): {{LAST_ERROR}}",
-          "statusText": "Phone not verified; saving the account as unverified so it is not lost"
+          "statusText": "Phone not verified; saving the account as unverified so it is not lost",
+          "id": "{{tmAccountId}}"
         }
       },
       {
@@ -2236,7 +2255,7 @@
         "config": {
           "x": "{{postStep.x}}",
           "y": "{{postStep.y}}",
-          "statusText": "Finishing sign-up: clicking \"{{postStep.label}}\""
+          "statusText": "Finishing sign-up: clicking the next prompt"
         }
       },
       {
@@ -2582,12 +2601,13 @@
         },
         "config": {
           "email": "{{identity.email}}",
-          "password": "{{identity.password}}",
+          "password": "{{tmPassword}}",
           "status": "unverified",
           "site": "{{tmRegion.site}}",
           "session": true,
           "notes": "Created on {{tmRegion.site}} ({{tmRegion.name}}); not verified: Ticketmaster paused the browser {{tmScreen.step}} ({{tmScreen.text}})",
-          "statusText": "Ticketmaster paused the browser; saving the created account as unverified"
+          "statusText": "Ticketmaster paused the browser; saving the created account as unverified",
+          "id": "{{tmAccountId}}"
         }
       },
       {
@@ -3253,6 +3273,614 @@
           "level": "info",
           "message": "Phone field country: {{phoneTyped.country}}; typing {{phoneTyped.value}}"
         }
+      },
+      {
+        "id": "n_res_tc",
+        "kind": "tryCatch",
+        "position": {
+          "x": 751.0454078308277,
+          "y": 706.0619649192602
+        },
+        "config": {
+          "catchLog": "Could not set the country of residence; leaving the form's default",
+          "catchLevel": "warn"
+        }
+      },
+      {
+        "id": "n_res_plan",
+        "kind": "evaluate",
+        "position": {
+          "x": 751.0454078308277,
+          "y": 816.0619649192602
+        },
+        "config": {
+          "into": "resPlan",
+          "script": "const raw = String(\"{{profile.addresses.0.country}}\").trim();\nconst norm = (s) => String(s || \"\").normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").replace(/\\s+/g, \" \").trim().toLowerCase();\nconst two = /^[A-Za-z]{2}$/.test(raw) ? raw.toUpperCase() : \"\";\nlet iso = two === \"UK\" ? \"GB\" : two;\n// A country written out (\"France\", \"Frankreich\"): find its ISO code.\nif (!iso && raw) {\n  const langs = [\"en\", document.documentElement.lang, navigator.language].filter(Boolean);\n  for (let a = 65; a < 91 && !iso; a++) for (let b = 65; b < 91 && !iso; b++) {\n    const code = String.fromCharCode(a, b);\n    for (const lang of langs) { try { const n = new Intl.DisplayNames([lang], { type: \"region\" }).of(code); if (n && n !== code && norm(n) === norm(raw)) { iso = code; break; } } catch (e) {} }\n  }\n}\nconst names = new Set();\nif (raw && !iso) names.add(norm(raw));\nif (iso) for (const lang of [document.documentElement.lang, navigator.language, \"en\"]) {\n  if (!lang) continue;\n  try { const n = new Intl.DisplayNames([lang], { type: \"region\" }).of(iso); if (n && n !== iso) names.add(norm(n)); } catch (e) {}\n}\nconst want = [...names].join(\" / \") || iso;\nconst matches = (text, value) => {\n  const t = norm(text), v = String(value || \"\").trim().toUpperCase();\n  return (!!iso && (v === iso || (iso === \"GB\" && v === \"UK\"))) || [...names].some((n) => t === n || t.startsWith(n + \" \") || t.endsWith(\" \" + n));\n};\nconst out = (o) => Object.assign({ kind: \"skip\", why: \"\", current: \"\", label: \"\", selector: \"\", value: \"\", want, x: 0, y: 0 }, o);\nif (!iso && !names.size) return out({ why: \"the address has no country\" });\nconst postal = document.querySelector(\"input#postalCode-input\");\nif (!postal || !postal.getClientRects().length) return out({ why: \"no postal code field\" });\nconst pr = postal.getBoundingClientRect();\n// The control in the postal code's row, to its left: its height overlaps the\n// postal field's; the nearest one wins.\nconst near = (el) => {\n  if (!el.getClientRects().length || el.contains(postal)) return Infinity;\n  const r = el.getBoundingClientRect();\n  if (r.width <= 4 || r.right > pr.left + 4 || r.bottom <= pr.top || r.top >= pr.bottom) return Infinity;\n  return Math.abs((r.top + r.height / 2) - (pr.top + pr.height / 2)) + (pr.left - r.right) / 10;\n};\nconst form = postal.closest(\"form\") || document.body;\nconst candidates = Array.from(form.querySelectorAll('select, [aria-haspopup=\"listbox\"], [role=\"combobox\"], button'))\n  .map((el) => ({ el, d: near(el) })).filter((c) => c.d < Infinity).sort((a, b) => a.d - b.d);\nconst pick = candidates[0] && candidates[0].el;\nif (pick && pick.tagName === \"SELECT\") {\n  const sel = pick;\n  const cur = sel.options[sel.selectedIndex];\n  const current = cur ? cur.textContent.trim() : \"\";\n  if (cur && matches(cur.textContent, cur.value)) return out({ kind: \"ok\", current });\n  const o = Array.from(sel.options).find((o) => matches(o.textContent, o.value));\n  if (!o) return out({ kind: \"missing\", current, why: \"the list does not offer \" + want });\n  const selector = sel.id ? \"select#\" + CSS.escape(sel.id) : sel.name ? 'select[name=\"' + sel.name.replace(/\"/g, '\\\\\"') + '\"]' : \"\";\n  if (!selector) return out({ kind: \"missing\", current, why: \"the country list has no id or name\" });\n  return out({ kind: \"native\", current, selector, value: o.value, label: o.textContent.trim() });\n}\nif (pick) {\n  const toggle = pick;\n  const current = toggle.textContent.replace(/\\s+/g, \" \").trim();\n  if (matches(current, toggle.getAttribute(\"data-value\") || \"\")) return out({ kind: \"ok\", current });\n  toggle.scrollIntoView({ block: \"center\" });\n  const r = toggle.getBoundingClientRect();\n  return out({ kind: \"listbox\", current, x: Math.round(r.left + r.width * (0.3 + Math.random() * 0.4)), y: Math.round(r.top + r.height * (0.3 + Math.random() * 0.4)) });\n}\nreturn out({ why: \"no country control next to the postal code\" });",
+          "statusText": "Signup form: matching the country of residence to the address"
+        }
+      },
+      {
+        "id": "n_res_native",
+        "kind": "branch",
+        "position": {
+          "x": 931.0454078308277,
+          "y": 816.0619649192602
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{resPlan.kind}}",
+          "right": "^native$"
+        }
+      },
+      {
+        "id": "n_res_select",
+        "kind": "select",
+        "position": {
+          "x": 1111.0454078308276,
+          "y": 816.0619649192602
+        },
+        "config": {
+          "selector": "{{resPlan.selector}}",
+          "value": "{{resPlan.value}}",
+          "timeoutMs": 10000,
+          "statusText": "Signup form: choosing the country of residence"
+        }
+      },
+      {
+        "id": "n_res_select_log",
+        "kind": "log",
+        "position": {
+          "x": 1291.0454078308276,
+          "y": 816.0619649192602
+        },
+        "config": {
+          "level": "info",
+          "message": "Country of residence: {{resPlan.label}} (was {{resPlan.current}}), from the address country {{profile.addresses.0.country}}"
+        }
+      },
+      {
+        "id": "n_res_list",
+        "kind": "branch",
+        "position": {
+          "x": 931.0454078308277,
+          "y": 926.0619649192602
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{resPlan.kind}}",
+          "right": "^listbox$"
+        }
+      },
+      {
+        "id": "n_res_open",
+        "kind": "mouse.click",
+        "position": {
+          "x": 1111.0454078308276,
+          "y": 926.0619649192602
+        },
+        "config": {
+          "x": "{{resPlan.x}}",
+          "y": "{{resPlan.y}}",
+          "statusText": "Signup form: opening the country of residence list"
+        }
+      },
+      {
+        "id": "n_res_opts",
+        "kind": "waitFor",
+        "position": {
+          "x": 1291.0454078308276,
+          "y": 926.0619649192602
+        },
+        "config": {
+          "selector": "[role=\"option\"]:visible",
+          "state": "visible",
+          "timeoutMs": 8000
+        }
+      },
+      {
+        "id": "n_res_pick",
+        "kind": "evaluate",
+        "position": {
+          "x": 1471.0454078308276,
+          "y": 926.0619649192602
+        },
+        "config": {
+          "into": "resPick",
+          "script": "const raw = String(\"{{profile.addresses.0.country}}\").trim();\nconst norm = (s) => String(s || \"\").normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").replace(/\\s+/g, \" \").trim().toLowerCase();\nconst two = /^[A-Za-z]{2}$/.test(raw) ? raw.toUpperCase() : \"\";\nlet iso = two === \"UK\" ? \"GB\" : two;\n// A country written out (\"France\", \"Frankreich\"): find its ISO code.\nif (!iso && raw) {\n  const langs = [\"en\", document.documentElement.lang, navigator.language].filter(Boolean);\n  for (let a = 65; a < 91 && !iso; a++) for (let b = 65; b < 91 && !iso; b++) {\n    const code = String.fromCharCode(a, b);\n    for (const lang of langs) { try { const n = new Intl.DisplayNames([lang], { type: \"region\" }).of(code); if (n && n !== code && norm(n) === norm(raw)) { iso = code; break; } } catch (e) {} }\n  }\n}\nconst names = new Set();\nif (raw && !iso) names.add(norm(raw));\nif (iso) for (const lang of [document.documentElement.lang, navigator.language, \"en\"]) {\n  if (!lang) continue;\n  try { const n = new Intl.DisplayNames([lang], { type: \"region\" }).of(iso); if (n && n !== iso) names.add(norm(n)); } catch (e) {}\n}\nconst want = [...names].join(\" / \") || iso;\nconst matches = (text, value) => {\n  const t = norm(text), v = String(value || \"\").trim().toUpperCase();\n  return (!!iso && (v === iso || (iso === \"GB\" && v === \"UK\"))) || [...names].some((n) => t === n || t.startsWith(n + \" \") || t.endsWith(\" \" + n));\n};\nconst shown = (el) => el.getClientRects().length > 0;\nconst options = Array.from(document.querySelectorAll('[role=\"option\"]')).filter(shown);\nconst o = options.find((el) => matches(el.textContent, el.getAttribute(\"data-value\") || el.getAttribute(\"value\") || \"\"));\nif (!o) return { found: false, label: \"\", x: 0, y: 0, count: options.length };\no.scrollIntoView({ block: \"nearest\" });\nconst r = o.getBoundingClientRect();\nreturn { found: true, label: o.textContent.replace(/\\s+/g, \" \").trim(), x: Math.round(r.left + r.width * (0.3 + Math.random() * 0.4)), y: Math.round(r.top + r.height * (0.3 + Math.random() * 0.4)), count: options.length };",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_res_pick_found",
+        "kind": "branch",
+        "position": {
+          "x": 1651.0454078308276,
+          "y": 926.0619649192602
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{resPick.found}}"
+        }
+      },
+      {
+        "id": "n_res_pick_click",
+        "kind": "mouse.click",
+        "position": {
+          "x": 1831.0454078308276,
+          "y": 926.0619649192602
+        },
+        "config": {
+          "x": "{{resPick.x}}",
+          "y": "{{resPick.y}}",
+          "statusText": "Signup form: choosing the country of residence"
+        }
+      },
+      {
+        "id": "n_res_pick_log",
+        "kind": "log",
+        "position": {
+          "x": 2011.0454078308276,
+          "y": 926.0619649192602
+        },
+        "config": {
+          "level": "info",
+          "message": "Country of residence: {{resPick.label}} (was {{resPlan.current}}), from the address country {{profile.addresses.0.country}}"
+        }
+      },
+      {
+        "id": "n_res_close",
+        "kind": "press",
+        "position": {
+          "x": 1831.0454078308276,
+          "y": 1036.0619649192602
+        },
+        "config": {
+          "key": "Escape"
+        }
+      },
+      {
+        "id": "n_res_absent_log",
+        "kind": "log",
+        "position": {
+          "x": 2011.0454078308276,
+          "y": 1036.0619649192602
+        },
+        "config": {
+          "level": "warn",
+          "message": "Country of residence left as {{resPlan.current}}: the list ({{resPick.count}} options) does not offer {{resPlan.want}}"
+        }
+      },
+      {
+        "id": "n_res_info",
+        "kind": "log",
+        "position": {
+          "x": 931.0454078308277,
+          "y": 1036.0619649192602
+        },
+        "config": {
+          "level": "info",
+          "message": "Country of residence: {{resPlan.kind}} {{resPlan.current}} {{resPlan.why}}"
+        }
+      },
+      {
+        "id": "n_res_settle",
+        "kind": "dwell",
+        "position": {
+          "x": 2191.0454078308276,
+          "y": 816.0619649192602
+        },
+        "config": {
+          "ms": 600
+        }
+      },
+      {
+        "id": "n_acct_id0",
+        "kind": "setVar",
+        "position": {
+          "x": 232,
+          "y": 431
+        },
+        "config": {
+          "name": "tmAccountId",
+          "value": ""
+        }
+      },
+      {
+        "id": "n_acct_pw0",
+        "kind": "setVar",
+        "position": {
+          "x": 412,
+          "y": 431
+        },
+        "config": {
+          "name": "tmPassword",
+          "value": "{{identity.password}}"
+        }
+      },
+      {
+        "id": "n_acct_resume0",
+        "kind": "setVar",
+        "position": {
+          "x": 592,
+          "y": 431
+        },
+        "config": {
+          "name": "tmResume",
+          "value": ""
+        }
+      },
+      {
+        "id": "n_rs_only",
+        "kind": "branch",
+        "position": {
+          "x": 812,
+          "y": 60
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{inputs.task}}",
+          "right": "^finish$"
+        }
+      },
+      {
+        "id": "n_rs_only_fail",
+        "kind": "fail",
+        "position": {
+          "x": 992,
+          "y": 60
+        },
+        "config": {
+          "message": "No unverified Ticketmaster account saved for {{identity.email}} on {{tmRegion.site}}; skipped (Task: only finish unverified accounts)"
+        }
+      },
+      {
+        "id": "n_rs_status",
+        "kind": "branch",
+        "position": {
+          "x": 812,
+          "y": 280
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{dbHit.status}}",
+          "right": "^unverified$"
+        }
+      },
+      {
+        "id": "n_rs_haspw",
+        "kind": "branch",
+        "position": {
+          "x": 992,
+          "y": 280
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{dbHit.password}}"
+        }
+      },
+      {
+        "id": "n_rs_nopw_fail",
+        "kind": "fail",
+        "position": {
+          "x": 1172,
+          "y": 390
+        },
+        "config": {
+          "message": "The unverified account {{identity.email}} on {{tmRegion.site}} has no saved password; cannot sign in to finish it"
+        }
+      },
+      {
+        "id": "n_rs_id",
+        "kind": "setVar",
+        "position": {
+          "x": 1172,
+          "y": 280
+        },
+        "config": {
+          "name": "tmAccountId",
+          "value": "{{dbHit.id}}"
+        }
+      },
+      {
+        "id": "n_rs_pw",
+        "kind": "setVar",
+        "position": {
+          "x": 1352,
+          "y": 280
+        },
+        "config": {
+          "name": "tmPassword",
+          "value": "{{dbHit.password}}"
+        }
+      },
+      {
+        "id": "n_rs_flag",
+        "kind": "setVar",
+        "position": {
+          "x": 1532,
+          "y": 280
+        },
+        "config": {
+          "name": "tmResume",
+          "value": "yes"
+        }
+      },
+      {
+        "id": "n_rs_log",
+        "kind": "log",
+        "position": {
+          "x": 1712,
+          "y": 280
+        },
+        "config": {
+          "level": "info",
+          "message": "{{identity.email}} is saved as unverified on {{tmRegion.site}}; signing in to finish its verification"
+        }
+      },
+      {
+        "id": "n_rs_resuming",
+        "kind": "branch",
+        "position": {
+          "x": 350.4376845199788,
+          "y": 1031.2055525367682
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmResume}}",
+          "right": "^yes$"
+        }
+      },
+      {
+        "id": "n_rs_is_pw",
+        "kind": "branch",
+        "position": {
+          "x": 530.4376845199788,
+          "y": 1031.2055525367682
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^password$"
+        }
+      },
+      {
+        "id": "n_rs_not_pw_fail",
+        "kind": "fail",
+        "position": {
+          "x": 530.4376845199788,
+          "y": 1141.2055525367682
+        },
+        "config": {
+          "message": "Ticketmaster did not ask for the password of the saved account {{identity.email}} on {{tmRegion.site}} (it showed: {{tmScreen.kind}}); the account may not exist there"
+        }
+      },
+      {
+        "id": "n_rs_fill_pw",
+        "kind": "fill",
+        "position": {
+          "x": 710.4376845199788,
+          "y": 1031.2055525367682
+        },
+        "config": {
+          "timeoutMs": 30000,
+          "selector": "input#password-input, input[type=\"password\"]",
+          "value": "{{tmPassword}}",
+          "cadenceMs": 90,
+          "statusText": "Signing in with the saved password"
+        }
+      },
+      {
+        "id": "n_rs_cmp_find",
+        "kind": "evaluate",
+        "position": {
+          "x": 890.4376845199788,
+          "y": 921.2055525367682
+        },
+        "config": {
+          "into": "cookieBanner",
+          "script": "const shown = (el) => {\n  if (!el || !el.getBoundingClientRect) return false;\n  const r = el.getBoundingClientRect(), s = getComputedStyle(el);\n  return r.width > 4 && r.height > 4 && s.visibility !== \"hidden\" && s.display !== \"none\" && Number(s.opacity) > 0.1;\n};\nconst clean = (s) => String(s || \"\").replace(/\\s+/g, \" \").trim();\nconst all = [];\nconst walk = (root) => { for (const el of root.querySelectorAll(\"*\")) { all.push(el); if (el.shadowRoot) walk(el.shadowRoot); } };\nconst up = (el) => el.parentElement || (el.getRootNode && el.getRootNode().host) || null;\nconst pinned = (el) => [\"fixed\", \"sticky\"].includes(getComputedStyle(el).position);\nconst buttonsIn = (box) => {\n  const out = [];\n  const scan = (root) => { for (const el of root.querySelectorAll(\"*\")) { if ((el.tagName === \"BUTTON\" || el.getAttribute(\"role\") === \"button\") && shown(el)) out.push(el); if (el.shadowRoot) scan(el.shadowRoot); } };\n  scan(box);\n  return out;\n};\n// The banner: Ketch's root (#lanyard_root), a ketch.com link or the\n// \"Ketch\" logo text, inside a fixed panel that has its own buttons.\nconst find = () => {\n  all.length = 0;\n  walk(document);\n  const marks = all.filter((el) => el.id === \"lanyard_root\"\n    || (el.tagName === \"A\" && /ketch\\.com/i.test(el.getAttribute(\"href\") || \"\"))\n    || (el.childElementCount === 0 && /^Ketch$/i.test(clean(el.textContent)))\n    || /\\bketch\\b/i.test([el.getAttribute(\"aria-label\"), el.getAttribute(\"title\"), el.getAttribute(\"alt\")].join(\" \")));\n  for (const mark of marks) {\n    const boxes = [];\n    for (let el = mark, i = 0; el && el !== document.body && i < 25; el = up(el), i++) if (el.nodeType === 1 && pinned(el)) { boxes.push(el); break; }\n    if (mark.id === \"lanyard_root\") for (const el of mark.querySelectorAll(\"*\")) if (pinned(el)) boxes.push(el);\n    for (const box of boxes) {\n      const buttons = buttonsIn(box);\n      if (buttons.length) {\n        const b = buttons[0], r = b.getBoundingClientRect();\n        return { found: true, label: clean(b.innerText || b.getAttribute(\"aria-label\")) || \"first button\", x: Math.round(r.left + r.width * (0.3 + Math.random() * 0.4)), y: Math.round(r.top + r.height * (0.3 + Math.random() * 0.4)) };\n      }\n    }\n  }\n  return null;\n};\nconst deadline = Date.now() + 1000;\nwhile (true) {\n  const hit = find();\n  if (hit) return hit;\n  if (Date.now() > deadline) return { found: false };\n  await new Promise((r) => setTimeout(r, 250));\n}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_rs_cmp_branch",
+        "kind": "branch",
+        "position": {
+          "x": 890.4376845199788,
+          "y": 1031.2055525367682
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{cookieBanner.found}}"
+        }
+      },
+      {
+        "id": "n_rs_cmp_click",
+        "kind": "mouse.click",
+        "position": {
+          "x": 1070.4376845199788,
+          "y": 921.2055525367682
+        },
+        "config": {
+          "x": "{{cookieBanner.x}}",
+          "y": "{{cookieBanner.y}}",
+          "statusText": "Closing the cookie banner"
+        }
+      },
+      {
+        "id": "n_rs_cmp_settle",
+        "kind": "dwell",
+        "position": {
+          "x": 1250.4376845199788,
+          "y": 921.2055525367682
+        },
+        "config": {
+          "ms": 800
+        }
+      },
+      {
+        "id": "n_rs_submit",
+        "kind": "click",
+        "position": {
+          "x": 1070.4376845199788,
+          "y": 1031.2055525367682
+        },
+        "config": {
+          "delayMs": 0,
+          "force": false,
+          "timeoutMs": 30000,
+          "selector": "button[type=\"submit\"]:visible",
+          "statusText": "Signing in"
+        }
+      },
+      {
+        "id": "n_rs_screen",
+        "kind": "evaluate",
+        "position": {
+          "x": 1250.4376845199788,
+          "y": 1031.2055525367682
+        },
+        "config": {
+          "into": "tmScreen",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst step = \"after signing in to the unverified account\";\nconst targets = {\"email\":\"[data-bdd=\\\"verify-email-button\\\"]\",\"code\":\"input#otp-input-input\",\"phone\":\"[data-bdd=\\\"verify-phone-button\\\"]\",\"tel\":\"input[type=\\\"tel\\\"]\",\"error\":\"div[data-bdd=\\\"error-banner\\\"]\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 30000;\nwhile (Date.now() < deadline) {\n  const text = document.body ? document.body.innerText : \"\";\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step };",
+          "statusText": "Waiting for the page after signing in"
+        }
+      },
+      {
+        "id": "n_rs_blocked",
+        "kind": "branch",
+        "position": {
+          "x": 1430.4376845199788,
+          "y": 1031.2055525367682
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^blocked$"
+        }
+      },
+      {
+        "id": "n_rs_to_email",
+        "kind": "branch",
+        "position": {
+          "x": 1430.4376845199788,
+          "y": 1141.2055525367682
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^(email|code)$"
+        }
+      },
+      {
+        "id": "n_rs_to_phone",
+        "kind": "branch",
+        "position": {
+          "x": 1430.4376845199788,
+          "y": 1251.2055525367682
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^phone$"
+        }
+      },
+      {
+        "id": "n_rs_to_tel",
+        "kind": "branch",
+        "position": {
+          "x": 1430.4376845199788,
+          "y": 1306.2055525367682
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^tel$"
+        }
+      },
+      {
+        "id": "n_rs_is_error",
+        "kind": "branch",
+        "position": {
+          "x": 1430.4376845199788,
+          "y": 1361.2055525367682
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^error$"
+        }
+      },
+      {
+        "id": "n_rs_error_text",
+        "kind": "extractAll",
+        "position": {
+          "x": 1610.4376845199788,
+          "y": 1361.2055525367682
+        },
+        "config": {
+          "selector": "div[data-bdd=\"error-banner\"]:visible",
+          "into": "signinError"
+        }
+      },
+      {
+        "id": "n_rs_error_fail",
+        "kind": "fail",
+        "position": {
+          "x": 1790.4376845199788,
+          "y": 1361.2055525367682
+        },
+        "config": {
+          "message": "Ticketmaster refused the saved password for {{identity.email}} on {{tmRegion.site}}: {{signinError}}"
+        }
+      },
+      {
+        "id": "n_rs_phone_log",
+        "kind": "log",
+        "position": {
+          "x": 1610.4376845199788,
+          "y": 1251.2055525367682
+        },
+        "config": {
+          "level": "info",
+          "message": "Email already verified; going on with the phone"
+        }
+      },
+      {
+        "id": "n_rs_tel_log",
+        "kind": "log",
+        "position": {
+          "x": 1610.4376845199788,
+          "y": 1306.2055525367682
+        },
+        "config": {
+          "level": "info",
+          "message": "Email already verified and the phone form is open; going on with the phone"
+        }
+      },
+      {
+        "id": "n_rs_none_url",
+        "kind": "evaluate",
+        "position": {
+          "x": 1610.4376845199788,
+          "y": 1471.2055525367682
+        },
+        "config": {
+          "into": "rsUrl",
+          "script": "return location.href;",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_rs_none_fail",
+        "kind": "fail",
+        "position": {
+          "x": 1790.4376845199788,
+          "y": 1471.2055525367682
+        },
+        "config": {
+          "message": "Signed in to the unverified account {{identity.email}}, but Ticketmaster showed no email or phone verification step within 30 s (page: {{rsUrl}}); left as unverified"
+        }
       }
     ],
     "edges": [
@@ -3369,12 +3997,6 @@
         "from": "n_lfumyf4r",
         "fromPort": "next",
         "to": "n_ciziyjbf"
-      },
-      {
-        "id": "e_lhuadr3j",
-        "from": "n_ciziyjbf",
-        "fromPort": "next",
-        "to": "n_tgnrdtny"
       },
       {
         "id": "e_kn1ri579",
@@ -3659,18 +4281,6 @@
         "to": "n_pre_branch"
       },
       {
-        "id": "e_up5",
-        "from": "n_pre_branch",
-        "fromPort": "true",
-        "to": "n_2"
-      },
-      {
-        "id": "e_up6",
-        "from": "n_pre_branch",
-        "fromPort": "false",
-        "to": "n_pre_fail"
-      },
-      {
         "id": "e_up8",
         "from": "n_ar_check",
         "fromPort": "next",
@@ -3765,12 +4375,6 @@
         "from": "n_unconf_log",
         "fromPort": "next",
         "to": "n_gpectape"
-      },
-      {
-        "id": "e_n_1_next",
-        "from": "n_1",
-        "fromPort": "next",
-        "to": "n_region_pick"
       },
       {
         "id": "e_n_region_pick_next",
@@ -4415,12 +5019,6 @@
         "to": "n_bap_fail"
       },
       {
-        "id": "e_n_bap_email_blocked_false",
-        "from": "n_bap_email_blocked",
-        "fromPort": "false",
-        "to": "n_ar_check"
-      },
-      {
         "id": "e_n_c0qokk55_next",
         "from": "n_c0qokk55",
         "fromPort": "next",
@@ -4803,13 +5401,397 @@
         "from": "n_tel_format_log",
         "fromPort": "next",
         "to": "n_cmp_tel_find"
+      },
+      {
+        "id": "e_n_ciziyjbf_next",
+        "from": "n_ciziyjbf",
+        "fromPort": "next",
+        "to": "n_res_tc"
+      },
+      {
+        "id": "e_n_res_tc_loop",
+        "from": "n_res_tc",
+        "fromPort": "loop",
+        "to": "n_res_plan"
+      },
+      {
+        "id": "e_n_res_tc_exit",
+        "from": "n_res_tc",
+        "fromPort": "exit",
+        "to": "n_tgnrdtny"
+      },
+      {
+        "id": "e_n_res_plan_next",
+        "from": "n_res_plan",
+        "fromPort": "next",
+        "to": "n_res_native"
+      },
+      {
+        "id": "e_n_res_native_true",
+        "from": "n_res_native",
+        "fromPort": "true",
+        "to": "n_res_select"
+      },
+      {
+        "id": "e_n_res_select_next",
+        "from": "n_res_select",
+        "fromPort": "next",
+        "to": "n_res_select_log"
+      },
+      {
+        "id": "e_n_res_select_log_next",
+        "from": "n_res_select_log",
+        "fromPort": "next",
+        "to": "n_res_settle"
+      },
+      {
+        "id": "e_n_res_native_false",
+        "from": "n_res_native",
+        "fromPort": "false",
+        "to": "n_res_list"
+      },
+      {
+        "id": "e_n_res_list_true",
+        "from": "n_res_list",
+        "fromPort": "true",
+        "to": "n_res_open"
+      },
+      {
+        "id": "e_n_res_open_next",
+        "from": "n_res_open",
+        "fromPort": "next",
+        "to": "n_res_opts"
+      },
+      {
+        "id": "e_n_res_opts_next",
+        "from": "n_res_opts",
+        "fromPort": "next",
+        "to": "n_res_pick"
+      },
+      {
+        "id": "e_n_res_pick_next",
+        "from": "n_res_pick",
+        "fromPort": "next",
+        "to": "n_res_pick_found"
+      },
+      {
+        "id": "e_n_res_pick_found_true",
+        "from": "n_res_pick_found",
+        "fromPort": "true",
+        "to": "n_res_pick_click"
+      },
+      {
+        "id": "e_n_res_pick_click_next",
+        "from": "n_res_pick_click",
+        "fromPort": "next",
+        "to": "n_res_pick_log"
+      },
+      {
+        "id": "e_n_res_pick_log_next",
+        "from": "n_res_pick_log",
+        "fromPort": "next",
+        "to": "n_res_settle"
+      },
+      {
+        "id": "e_n_res_pick_found_false",
+        "from": "n_res_pick_found",
+        "fromPort": "false",
+        "to": "n_res_close"
+      },
+      {
+        "id": "e_n_res_close_next",
+        "from": "n_res_close",
+        "fromPort": "next",
+        "to": "n_res_absent_log"
+      },
+      {
+        "id": "e_n_res_absent_log_next",
+        "from": "n_res_absent_log",
+        "fromPort": "next",
+        "to": "n_res_tc"
+      },
+      {
+        "id": "e_n_res_list_false",
+        "from": "n_res_list",
+        "fromPort": "false",
+        "to": "n_res_info"
+      },
+      {
+        "id": "e_n_res_info_next",
+        "from": "n_res_info",
+        "fromPort": "next",
+        "to": "n_res_tc"
+      },
+      {
+        "id": "e_n_res_settle_next",
+        "from": "n_res_settle",
+        "fromPort": "next",
+        "to": "n_res_tc"
+      },
+      {
+        "id": "e_n_1_next_2",
+        "from": "n_1",
+        "fromPort": "next",
+        "to": "n_acct_id0"
+      },
+      {
+        "id": "e_n_acct_id0_next",
+        "from": "n_acct_id0",
+        "fromPort": "next",
+        "to": "n_acct_pw0"
+      },
+      {
+        "id": "e_n_acct_pw0_next",
+        "from": "n_acct_pw0",
+        "fromPort": "next",
+        "to": "n_acct_resume0"
+      },
+      {
+        "id": "e_n_acct_resume0_next",
+        "from": "n_acct_resume0",
+        "fromPort": "next",
+        "to": "n_region_pick"
+      },
+      {
+        "id": "e_n_pre_branch_true",
+        "from": "n_pre_branch",
+        "fromPort": "true",
+        "to": "n_rs_only"
+      },
+      {
+        "id": "e_n_rs_only_true",
+        "from": "n_rs_only",
+        "fromPort": "true",
+        "to": "n_rs_only_fail"
+      },
+      {
+        "id": "e_n_rs_only_false",
+        "from": "n_rs_only",
+        "fromPort": "false",
+        "to": "n_2"
+      },
+      {
+        "id": "e_n_pre_branch_false",
+        "from": "n_pre_branch",
+        "fromPort": "false",
+        "to": "n_rs_status"
+      },
+      {
+        "id": "e_n_rs_status_false",
+        "from": "n_rs_status",
+        "fromPort": "false",
+        "to": "n_pre_fail"
+      },
+      {
+        "id": "e_n_rs_status_true",
+        "from": "n_rs_status",
+        "fromPort": "true",
+        "to": "n_rs_haspw"
+      },
+      {
+        "id": "e_n_rs_haspw_false",
+        "from": "n_rs_haspw",
+        "fromPort": "false",
+        "to": "n_rs_nopw_fail"
+      },
+      {
+        "id": "e_n_rs_haspw_true",
+        "from": "n_rs_haspw",
+        "fromPort": "true",
+        "to": "n_rs_id"
+      },
+      {
+        "id": "e_n_rs_id_next",
+        "from": "n_rs_id",
+        "fromPort": "next",
+        "to": "n_rs_pw"
+      },
+      {
+        "id": "e_n_rs_pw_next",
+        "from": "n_rs_pw",
+        "fromPort": "next",
+        "to": "n_rs_flag"
+      },
+      {
+        "id": "e_n_rs_flag_next",
+        "from": "n_rs_flag",
+        "fromPort": "next",
+        "to": "n_rs_log"
+      },
+      {
+        "id": "e_n_rs_log_next",
+        "from": "n_rs_log",
+        "fromPort": "next",
+        "to": "n_2"
+      },
+      {
+        "id": "e_n_bap_email_blocked_false_2",
+        "from": "n_bap_email_blocked",
+        "fromPort": "false",
+        "to": "n_rs_resuming"
+      },
+      {
+        "id": "e_n_rs_resuming_false",
+        "from": "n_rs_resuming",
+        "fromPort": "false",
+        "to": "n_ar_check"
+      },
+      {
+        "id": "e_n_rs_resuming_true",
+        "from": "n_rs_resuming",
+        "fromPort": "true",
+        "to": "n_rs_is_pw"
+      },
+      {
+        "id": "e_n_rs_is_pw_false",
+        "from": "n_rs_is_pw",
+        "fromPort": "false",
+        "to": "n_rs_not_pw_fail"
+      },
+      {
+        "id": "e_n_rs_is_pw_true",
+        "from": "n_rs_is_pw",
+        "fromPort": "true",
+        "to": "n_rs_fill_pw"
+      },
+      {
+        "id": "e_n_rs_fill_pw_next",
+        "from": "n_rs_fill_pw",
+        "fromPort": "next",
+        "to": "n_rs_cmp_find"
+      },
+      {
+        "id": "e_n_rs_cmp_find_next",
+        "from": "n_rs_cmp_find",
+        "fromPort": "next",
+        "to": "n_rs_cmp_branch"
+      },
+      {
+        "id": "e_n_rs_cmp_branch_true",
+        "from": "n_rs_cmp_branch",
+        "fromPort": "true",
+        "to": "n_rs_cmp_click"
+      },
+      {
+        "id": "e_n_rs_cmp_click_next",
+        "from": "n_rs_cmp_click",
+        "fromPort": "next",
+        "to": "n_rs_cmp_settle"
+      },
+      {
+        "id": "e_n_rs_cmp_settle_next",
+        "from": "n_rs_cmp_settle",
+        "fromPort": "next",
+        "to": "n_rs_submit"
+      },
+      {
+        "id": "e_n_rs_cmp_branch_false",
+        "from": "n_rs_cmp_branch",
+        "fromPort": "false",
+        "to": "n_rs_submit"
+      },
+      {
+        "id": "e_n_rs_submit_next",
+        "from": "n_rs_submit",
+        "fromPort": "next",
+        "to": "n_rs_screen"
+      },
+      {
+        "id": "e_n_rs_screen_next",
+        "from": "n_rs_screen",
+        "fromPort": "next",
+        "to": "n_rs_blocked"
+      },
+      {
+        "id": "e_n_rs_blocked_true",
+        "from": "n_rs_blocked",
+        "fromPort": "true",
+        "to": "n_bap_fail"
+      },
+      {
+        "id": "e_n_rs_blocked_false",
+        "from": "n_rs_blocked",
+        "fromPort": "false",
+        "to": "n_rs_to_email"
+      },
+      {
+        "id": "e_n_rs_to_email_true",
+        "from": "n_rs_to_email",
+        "fromPort": "true",
+        "to": "n_ve_tc"
+      },
+      {
+        "id": "e_n_rs_to_email_false",
+        "from": "n_rs_to_email",
+        "fromPort": "false",
+        "to": "n_rs_to_phone"
+      },
+      {
+        "id": "e_n_rs_to_phone_true",
+        "from": "n_rs_to_phone",
+        "fromPort": "true",
+        "to": "n_rs_phone_log"
+      },
+      {
+        "id": "e_n_rs_phone_log_next",
+        "from": "n_rs_phone_log",
+        "fromPort": "next",
+        "to": "n_1m6xjm70"
+      },
+      {
+        "id": "e_n_rs_to_phone_false",
+        "from": "n_rs_to_phone",
+        "fromPort": "false",
+        "to": "n_rs_to_tel"
+      },
+      {
+        "id": "e_n_rs_to_tel_true",
+        "from": "n_rs_to_tel",
+        "fromPort": "true",
+        "to": "n_rs_tel_log"
+      },
+      {
+        "id": "e_n_rs_tel_log_next",
+        "from": "n_rs_tel_log",
+        "fromPort": "next",
+        "to": "n_sms_init"
+      },
+      {
+        "id": "e_n_rs_to_tel_false",
+        "from": "n_rs_to_tel",
+        "fromPort": "false",
+        "to": "n_rs_is_error"
+      },
+      {
+        "id": "e_n_rs_is_error_true",
+        "from": "n_rs_is_error",
+        "fromPort": "true",
+        "to": "n_rs_error_text"
+      },
+      {
+        "id": "e_n_rs_error_text_next",
+        "from": "n_rs_error_text",
+        "fromPort": "next",
+        "to": "n_rs_error_fail"
+      },
+      {
+        "id": "e_n_rs_is_error_false",
+        "from": "n_rs_is_error",
+        "fromPort": "false",
+        "to": "n_rs_none_url"
+      },
+      {
+        "id": "e_n_rs_none_url_next",
+        "from": "n_rs_none_url",
+        "fromPort": "next",
+        "to": "n_rs_none_fail"
       }
     ],
     "start": "n_1",
     "author": {
       "name": "Sete_",
       "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
-      "signature": "Repg4m0VvfEGpYr7M49QgmT3ofExDRz1juAN0+jLZa4z+tLRmdD2RW2hX139DpUiWxJ/E/Zckohq/HAK28mZAw=="
+      "signature": "4v1cybpVNoK6cE17j7uIFLoxdbFIuQgkTJkcLuP5uGtDw5Bh9zTWJiwpotisb8R2A9kDkkpEb8pmmdMwOcARDg=="
     }
   }
 }
