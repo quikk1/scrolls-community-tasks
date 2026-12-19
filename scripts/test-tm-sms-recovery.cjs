@@ -34,7 +34,7 @@ graph.edges.push({ id:'fixture_body', from:'n_smswrap', fromPort:'loop', to:'n_s
   for (const mode of ['first-success', 'resend-success', 'two-timeouts', 'provider-error', 'resend-unavailable', 'abort']) {
     state = { mode, waits:0, resends:0, cancelled:0, finished:0, saves:[], controller:new AbortController() };
     const page = { waitForSelector:async () => ({ boundingBox:async()=>null }), locator:() => ({ allTextContents:async () => ['', 'fixture phone rejected'] }), click:async () => { state.resends++; if(mode==='resend-unavailable') throw Error('resend control unavailable'); } };
-    const context = { page, profile:{id:'fixture',persona:{identity:{email:'fixture@example.test',password:'fixture-password'}}}, inputs:{}, vars:new Map([['phoneRent',{provider:'fixture',activationId:'fixture'}],['tmRegion',{site:'ticketmaster.com',name:'United States'}],['phoneNumbersTried',1],['tmPassword','fixture-password'],['tmAccountId','']]), log(){}, signal:state.controller.signal };
+    const context = { page, profile:{id:'fixture',persona:{identity:{email:'fixture@example.test',password:'fixture-password'}}}, inputs:{}, vars:new Map([['phoneRent',{provider:'fixture',activationId:'fixture'}],['tmRegion',{site:'ticketmaster.com',name:'United States'}],['phoneNumbersTried',1],['tmPassword','fixture-password'],['tmAccountId',''],['tmEmail','fixture@example.test']]), log(){}, signal:state.controller.signal };
     if (['first-success','resend-success'].includes(mode)) {
       await runGraph(graph,context);
       assert.equal(context.vars.get('smsCode'),'fixture-code');

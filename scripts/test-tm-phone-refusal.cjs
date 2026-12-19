@@ -85,7 +85,7 @@ const html = `<!doctype html><html><body><div role="dialog">
       const task = {
         page, context, signal: new AbortController().signal, inputs: {},
         profile: { id: 'fixture', persona: { identity: { email: 'fixture@example.test', password: 'fixture-password' } } },
-        vars: new Map([['tmRegion', { site: 'ticketmaster.com', name: 'United States' }], ['tmPassword', 'fixture-password'], ['tmAccountId', '']]),
+        vars: new Map([['tmRegion', { site: 'ticketmaster.com', name: 'United States' }], ['tmPassword', 'fixture-password'], ['tmAccountId', ''], ['tmEmail', 'fixture@example.test']]),
         log: (level, text) => logs.push({ level, text }),
       };
       let error;

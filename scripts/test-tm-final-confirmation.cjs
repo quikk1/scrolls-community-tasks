@@ -36,7 +36,7 @@ const jwt=claims=>`e30.${Buffer.from(JSON.stringify(claims)).toString('base64url
       await page.goto('https://www.ticketmaster.com/');
       saves=[];
       const logs=[];
-      const task={page,context,profile:{id:'fixture',persona:{identity:{email:'confirmed@example.test',password:'fixture-password'},addresses:[]}},inputs:{},vars:new Map([['tmRegion',US_REGION]]),log(level,text){logs.push({level,text});},signal:new AbortController().signal};
+      const task={page,context,profile:{id:'fixture',persona:{identity:{email:'confirmed@example.test',password:'fixture-password'},addresses:[]}},inputs:{},vars:new Map([['tmRegion',US_REGION],['tmEmail','confirmed@example.test']]),log(level,text){logs.push({level,text});},signal:new AbortController().signal};
       if(ok){await runGraph(graph,task);assert.equal(saves.length,1);assert.equal(saves[0].status,'verified');assert.equal(saves[0].session,true);
         assert.equal(logs.some(l=>l.level==='warn'&&/Could not read the signed-in account/.test(l.text)),ok==='warn');}
       else {await assert.rejects(runGraph(graph,task),/did not confirm the account/);assert.equal(saves.length,0);}

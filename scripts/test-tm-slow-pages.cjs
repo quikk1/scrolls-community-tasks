@@ -2,7 +2,11 @@
 // reproduced: a page script that runs over 6 s fails with "sx-bridge timeout:
 // dom.eval", and a navigation during a script fails it as well.
 // - Sign-in wait: the form showing after 15 s, after a redirect, and the pause
-//   page after a redirect are all found; no form within the wait gives "none".
+//   page after a redirect are all found; no form within the wait gives "none"
+//   and logs the page it ended on.
+// - Pause page whose text is not in the body (a cross-origin frame, a closed
+//   shadow root; only the tab title says it): found by the sign-in wait and
+//   by the home page check.
 // - Email field: shown late, it is tried again after waiting for the page; if
 //   it never shows, the run stops with a clear message.
 // - Postal code: filled when open; skipped at once when switched off or absent.
@@ -63,13 +67,18 @@ const PAGES = {
   '/bap': '<h1>Your browsing activity has been paused</h1><p>We\'ve detected unusual behavior.</p>',
   '/late-email': '<h1>Anmelden</h1><script>setTimeout(() => { document.body.insertAdjacentHTML("beforeend", \'<input id="email-input">\'); }, 5000)</script>',
   '/blank': '<h1>Anmelden</h1>',
+  '/bap-frame': (other) => `<iframe src="${other}/bap" style="border:0;width:100%;height:400px"></iframe>`,
+  '/bap-shadow': '<div id="host"></div><script>document.getElementById("host").attachShadow({ mode: "closed" }).innerHTML = "<h1>Your Browsing Activity Has Been Paused</h1>";</script>',
 };
+const TITLES = { '/blank': 'Anmelden', '/bap-frame': 'Your Browsing Activity Has Been Paused', '/bap-shadow': 'Your Browsing Activity Has Been Paused' };
 
 (async () => {
   const server = http.createServer((req, res) => {
-    const body = PAGES[req.url.split('?')[0]];
+    const at = req.url.split('?')[0];
+    let body = PAGES[at];
+    if (typeof body === 'function') body = body(`http://localhost:${server.address().port}`);
     res.writeHead(body ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' });
-    res.end(`<!doctype html><html><body>${body || 'not found'}</body></html>`);
+    res.end(`<!doctype html><html><head><title>${TITLES[at] || ''}</title></head><body>${body || 'not found'}</body></html>`);
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -82,7 +91,7 @@ const PAGES = {
       const task = {
         page, context: page.context(), signal: new AbortController().signal, inputs: {}, log: (level, text) => logs.push({ level, text }),
         profile: { id: 'fixture', persona: { identity: { email: 'fixture@example.test', password: 'pw' }, addresses: [{ postalCode: '10115' }] } },
-        vars: new Map([['tmRegion', { site: 'ticketmaster.de', name: 'Germany' }], ['emailFillTries', 0], ['identity', { email: 'fixture@example.test' }], ['addresses', [{ postalCode: '10115' }]], ...Object.entries(vars)]),
+        vars: new Map([['tmRegion', { site: 'ticketmaster.de', name: 'Germany' }], ['emailFillTries', 0], ['identity', { email: 'fixture@example.test' }], ['tmEmail', 'fixture@example.test'], ['addresses', [{ postalCode: '10115' }]], ...Object.entries(vars)]),
       };
       const started = Date.now();
       let error;
@@ -118,7 +127,29 @@ const PAGES = {
     assert.equal(r.reached, 'form');
     assert.equal(r.vars.get('tmScreen').kind, 'none');
     assert.equal(r.vars.get('n_anti2_check_polls'), 2);
-    console.log('PASS no form within the wait ends with "none" after the set number of checks');
+    assert.ok(r.logs.some(l => /Nothing expected showed within 48s \(2 checks\); the page is 'Anmelden' \(http:\/\/127\.0\.0\.1:\d+\/blank\)/.test(l.text)), JSON.stringify(r.logs));
+    assert.ok(!r.logs.some(l => /Running step: (?!test\.mark)/.test(l.text)), 'wait helpers stay out of the log');
+    console.log('PASS no form within the wait ends with "none" after the set number of checks, naming the page');
+
+    // ---- Pause page text outside the body.
+    for (const at of ['/bap-frame', '/bap-shadow']) {
+      r = await run(wait, at);
+      assert.match(String(r.error && r.error.message), /Page evidence: Your Browsing Activity Has Been Paused/, `${at}: ${r.error && r.error.message}`);
+      assert.ok(r.ms < 3000, `${at}: found after ${r.ms} ms`);
+      console.log(`PASS sign-in wait notices the pause page with its text in ${at.slice(5)} (${r.ms} ms)`);
+    }
+    const home = sub('n_anti_tc', new Set(['n_anti_tc', 'n_anti_check', 'n_anti_reset', 'n_anti_branch', 'n_anti_evidence', 'n_anti_fail']), { n_signin_tc: 'home-ok' });
+    r = await run(home, '/bap-frame');
+    assert.match(String(r.error && r.error.message), /Page evidence: Your Browsing Activity Has Been Paused/);
+    console.log(`PASS home page check notices the pause page in a frame (${r.ms} ms)`);
+    r = await run(home, '/blank');
+    assert.ifError(r.error);
+    assert.equal(r.reached, 'home-ok');
+    assert.ok(r.ms < 5000, `home check on a normal page took ${r.ms} ms`);
+    console.log(`PASS home page check passes a normal page (${r.ms} ms)`);
+    r = await run(home, '/hop-bap');
+    assert.ok(!r.error || /Page evidence:.*browsing activity/i.test(r.error.message), String(r.error && r.error.message));
+    console.log(`PASS home page check survives a redirect (${r.error ? 'pause page found' : 'carried on'}, ${r.ms} ms)`);
 
     // ---- Email field tried again.
     const email = sub('n_email_tc', new Set([...ids('n_email_'), 'n_4ztsjjj0', ...ids('n_anti2_check'), 'n_anti2_branch', 'n_anti2_evidence', 'n_anti_fail', ...ids('n_cmp_email_')]), { n_tzhd7i6s: 'typed' }, (m) => {

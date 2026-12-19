@@ -70,7 +70,7 @@ const run = async (graph, task) => {
   console.log('PASS saves use the account id and its password; Task option; status texts are plain');
 
   // ---- Database check.
-  const pre = sub('n_acct_id0', new Set([...ids('n_acct_'), ...ids('n_email_tries0'), 'n_pre_tc', 'n_pre_pick', 'n_pre_branch', 'n_pre_fail', ...ids('n_rs_')]), { n_region_pick: 'region', n_2: 'open' });
+  const pre = sub('n_acct_id0', new Set([...ids('n_acct_'), ...ids('n_email_tries0'), 'n_pre_tc', 'n_pre_pick', 'n_pre_branch', 'n_pre_fail', ...ids('n_rs_'), ...ids('n_fin_')]), { n_region_pick: 'region', n_2: 'open' });
   pre.edges = pre.edges.map(e => (e.to === 'mark_region' ? { ...e, to: 'n_pre_tc' } : e));
   const check = async (row, taskValue) => { dbRow = row; return run(pre, makeTask(page, { task: taskValue }, {})); };
 
@@ -83,18 +83,23 @@ const run = async (graph, task) => {
   r = await check(null, undefined);
   assert.equal(r.reached, 'open', 'no Task value (older saved runs) signs up');
   r = await check(null, 'finish');
-  assert.match(String(r.error && r.error.message), /No unverified Ticketmaster account saved for fixture@example.test on ticketmaster.de; skipped/);
+  assert.match(String(r.error && r.error.message), /No unverified Ticketmaster account left to finish on ticketmaster.de; skipped/);
   for (const status of ['active', 'verified']) {
     r = await check({ id: 'acc-1', status, password: 'old-password' }, 'create');
     assert.match(String(r.error && r.error.message), /Already registered - email already used/, status);
   }
   for (const taskValue of ['create', 'finish']) {
-    r = await check({ id: 'acc-7', status: 'unverified', password: 'old-password' }, taskValue);
+    // Only finish claims it; this stub Database keeps the fixture profile on the row.
+    r = await check({ id: 'acc-7', email: 'fixture@example.test', status: 'unverified', password: 'old-password', profileId: 'fixture' }, taskValue);
     assert.ifError(r.error);
     assert.equal(r.reached, 'open');
     assert.equal(r.vars.get('tmResume'), 'yes');
     assert.equal(r.vars.get('tmAccountId'), 'acc-7');
     assert.equal(r.vars.get('tmPassword'), 'old-password');
+    assert.equal(r.vars.get('tmEmail'), 'fixture@example.test');
+    assert.equal(r.vars.get('tmKeepSuffix'), taskValue === 'finish' ? ' (finishing)' : '');
+    if (taskValue === 'finish') assert.equal(saves.find(x => x.id === 'acc-7').site, 'ticketmaster.de (finishing)');
+    else assert.deepEqual(saves, []);
   }
   r = await check({ id: 'acc-8', status: 'unverified', password: '' }, 'create');
   assert.match(String(r.error && r.error.message), /has no saved password/);
@@ -102,7 +107,7 @@ const run = async (graph, task) => {
 
   // ---- Signing in to the resumed account.
   {
-    const signin = sub('n_rs_resuming', new Set([...ids('n_rs_'), 'n_bap_fail']), {
+    const signin = sub('n_rs_resuming', new Set([...ids('n_rs_'), 'n_fin_inbox', 'n_bap_fail']), {
       n_ar_check: 'signup', n_ve_tc: 'email', n_1m6xjm70: 'phone', n_sms_init: 'tel',
     });
     const resume = async (after, opts = {}) => {
@@ -114,7 +119,7 @@ const run = async (graph, task) => {
         });
       }, after);
       const result = await run(signin, makeTask(page, {}, {
-        tmResume: opts.resume ?? 'yes', tmPassword: 'old-password', tmAccountId: 'acc-7',
+        tmResume: opts.resume ?? 'yes', tmPassword: 'old-password', tmAccountId: 'acc-7', tmEmail: 'fixture@example.test',
         tmScreen: { kind: opts.screen || 'password', step: 'after the email address was entered' },
       }));
       result.typed = await page.evaluate(() => window.__typed);

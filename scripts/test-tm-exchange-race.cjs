@@ -38,7 +38,7 @@ document.querySelector('button').onclick=()=>{document.body.innerHTML='<button>N
     await page.goto('https://auth.ticketmaster.com/');
     saves=[];
     const logs=[];
-    const task={page,context,profile:{id:'fixture',persona:{identity:{email:'confirmed@example.test',password:'fixture-password'},addresses:[]}},inputs:{},vars:new Map([['tmRegion',US_REGION]]),log(level,text){logs.push({level,text});},signal:new AbortController().signal};
+    const task={page,context,profile:{id:'fixture',persona:{identity:{email:'confirmed@example.test',password:'fixture-password'},addresses:[]}},inputs:{},vars:new Map([['tmRegion',US_REGION],['tmEmail','confirmed@example.test']]),log(level,text){logs.push({level,text});},signal:new AbortController().signal};
     await runGraph(graph,task);
     assert.equal(saves.length,1);assert.equal(saves[0].status,'verified');assert.equal(saves[0].site,'ticketmaster.com');
     assert.ok(logs.some(l=>/signed-in account: confirmed@example\.test/.test(l.text)),'account read from the exchanged id-token');

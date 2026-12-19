@@ -23,8 +23,10 @@ const original = JSON.parse(fs.readFileSync(path.join(__dirname, '../tasks/tm.ar
       const check = `n_${prefix}_check`;
       // 0.4.6: the sign-in wait is a loop of short checks (check_w*).
       const loop = original.nodes.map(n => n.id).filter(id => id.startsWith(`${check}_w`));
-      graph.start = loop.length ? `${check}_w0` : check;
-      const ids = new Set([check, ...loop, `n_${prefix}_branch`, `n_${prefix}_evidence`, 'n_anti_fail']);
+      // 0.4.7: the home page check is a script inside n_anti_tc (redirect-safe).
+      const wrap = original.nodes.some(n => n.id === `n_${prefix}_tc`) ? [`n_${prefix}_tc`, `n_${prefix}_reset`] : [];
+      graph.start = loop.length ? `${check}_w0` : wrap.length ? wrap[0] : check;
+      const ids = new Set([check, ...loop, ...wrap, `n_${prefix}_branch`, `n_${prefix}_evidence`, 'n_anti_fail']);
       graph.nodes = graph.nodes.filter(node => ids.has(node.id));
       graph.nodes.push({ id: 'passed', kind: 'noop', config: {}, position: { x: 0, y: 0 } });
       graph.edges = graph.edges.filter(edge => ids.has(edge.from)).map(edge => edge.fromPort === 'false' && !ids.has(edge.to) ? { ...edge, to: 'passed' } : edge);
