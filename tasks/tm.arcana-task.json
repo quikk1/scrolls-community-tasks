@@ -1,6 +1,6 @@
 {
   "format": "arcana-task/v1",
-  "exportedAt": "2026-12-19T01:30:33.388Z",
+  "exportedAt": "2026-12-23T18:26:11.522Z",
   "graph": {
     "schemaVersion": 1,
     "metadata": {
@@ -22,7 +22,7 @@
       "imap",
       "sms"
     ],
-    "version": "0.4.7",
+    "version": "0.4.8",
     "variables": [],
     "runSchema": {
       "schemaVersion": 1,
@@ -224,7 +224,7 @@
               "label": "Only finish unverified accounts"
             }
           ],
-          "hint": "Create: new emails sign up; an email already saved as unverified for this region is signed in with its saved password and finished. Only finish: signs up nobody. Each run takes the next unverified account for the region from the Database (its own email first), marks it '<site> (finishing)' so other runs skip it, and finishes it: email code, phone, then saved as verified. An account a run could not finish stays '(finishing)' and is tried again after 30 min. An account that still needs its email code can only be finished by a run with that email on the Email tab."
+          "hint": "Create: new emails sign up; an email already saved as unverified for this region is signed in with its saved password and finished, or signed up again if Ticketmaster did not keep it. Only finish: signs up no new emails. Each run takes the next unverified account for the region from the Database (its own email first), marks it '<site> (finishing)' so other runs skip it, and finishes it: email code, phone, then saved as verified. An account a run could not finish stays '(finishing)' and is tried again after 30 min. An account that still needs its email code, or that Ticketmaster did not keep, can only be finished by a run with that email on the Email tab; the latter waits in '<site> (not created)'."
         }
       ]
     },
@@ -365,7 +365,7 @@
         "config": {
           "timeoutMs": 120000,
           "selector": "input#password-input",
-          "value": "{{identity.password}}",
+          "value": "{{tmPassword}}",
           "cadenceMs": 90,
           "statusText": "Signup form: entering the password"
         }
@@ -2101,7 +2101,7 @@
           "status": "unverified",
           "site": "{{tmRegion.site}}{{tmKeepSuffix}}",
           "session": true,
-          "notes": "Created on {{tmRegion.site}} ({{tmRegion.name}}); email verified, phone NOT verified after {{phoneNumbersTried}} number(s): {{LAST_ERROR}}",
+          "notes": "Sign-up not finished on {{tmRegion.site}} ({{tmRegion.name}}): phone NOT verified after {{phoneNumbersTried}} number(s): {{LAST_ERROR}}. Ticketmaster may not keep it; a run with this email finishes it or signs it up again.",
           "statusText": "Phone not verified; saving the account as unverified so it is not lost",
           "id": "{{tmAccountId}}"
         }
@@ -2115,7 +2115,7 @@
         },
         "config": {
           "level": "warn",
-          "message": "Account saved to the Database as unverified (email verified, phone not): {{tmEmail}}"
+          "message": "Saved to the Database as unverified (phone not verified): {{tmEmail}}. A later run with this email finishes it or signs it up again"
         }
       },
       {
@@ -2603,8 +2603,8 @@
           "status": "unverified",
           "site": "{{tmRegion.site}}{{tmKeepSuffix}}",
           "session": true,
-          "notes": "Created on {{tmRegion.site}} ({{tmRegion.name}}); not verified: Ticketmaster paused the browser {{tmScreen.step}} ({{tmScreen.text}})",
-          "statusText": "Ticketmaster paused the browser; saving the created account as unverified",
+          "notes": "Sign-up not finished on {{tmRegion.site}} ({{tmRegion.name}}): Ticketmaster paused the browser {{tmScreen.step}} ({{tmScreen.text}}). Ticketmaster may not keep it; a run with this email finishes it or signs it up again.",
+          "statusText": "Ticketmaster paused the browser; saving the account as unverified",
           "id": "{{tmAccountId}}"
         }
       },
@@ -5128,6 +5128,206 @@
         "config": {
           "message": "{{tmEmail}} still needs its email code, and this run's inbox is {{identity.email}}. Put {{tmEmail}} on the Email tab to finish it; it stays in '{{tmRegion.site}} (finishing)' until then."
         }
+      },
+      {
+        "id": "n_acct_gone0",
+        "kind": "setVar",
+        "position": {
+          "x": 1012,
+          "y": 791
+        },
+        "config": {
+          "name": "finGone",
+          "value": 0,
+          "progress": false
+        }
+      },
+      {
+        "id": "n_rs_is_signup",
+        "kind": "branch",
+        "position": {
+          "x": 530.4376845199788,
+          "y": 1261.2055525367682
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.kind}}",
+          "right": "^signup$",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_rs_remake_own",
+        "kind": "branch",
+        "position": {
+          "x": 710.4376845199788,
+          "y": 1261.2055525367682
+        },
+        "config": {
+          "op": "ieq",
+          "left": "{{tmEmail}}",
+          "right": "{{identity.email}}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_rs_remake_log",
+        "kind": "log",
+        "position": {
+          "x": 890.4376845199788,
+          "y": 1201.2055525367682
+        },
+        "config": {
+          "level": "warn",
+          "message": "Ticketmaster has no account for {{tmEmail}} (the run that saved it did not finish the sign-up); signing it up again with the saved password"
+        }
+      },
+      {
+        "id": "n_rs_remake_flag",
+        "kind": "setVar",
+        "position": {
+          "x": 1070.4376845199788,
+          "y": 1201.2055525367682
+        },
+        "config": {
+          "name": "tmResume",
+          "value": "",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_rs_gone_mode",
+        "kind": "branch",
+        "position": {
+          "x": 890.4376845199788,
+          "y": 1351.2055525367682
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{inputs.task}}",
+          "right": "^finish$",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_rs_gone_save",
+        "kind": "accounts.save",
+        "position": {
+          "x": 1070.4376845199788,
+          "y": 1351.2055525367682
+        },
+        "config": {
+          "id": "{{tmAccountId}}",
+          "email": "{{tmEmail}}",
+          "site": "{{tmRegion.site}} (not created)",
+          "status": "unverified",
+          "notes": "Ticketmaster has no account for this email: the run that saved it did not finish the sign-up. A run with this email on the Email tab signs it up again.",
+          "statusText": "Setting the account aside: Ticketmaster never created it"
+        }
+      },
+      {
+        "id": "n_rs_gone_log",
+        "kind": "log",
+        "position": {
+          "x": 1250.4376845199788,
+          "y": 1351.2055525367682
+        },
+        "config": {
+          "level": "warn",
+          "message": "Ticketmaster has no account for {{tmEmail}}; it needs its email code to be made again, which only a run with that email on the Email tab can read. Moved it to '{{tmRegion.site}} (not created)'"
+        }
+      },
+      {
+        "id": "n_fin_gone_left",
+        "kind": "branch",
+        "position": {
+          "x": 1430.4376845199788,
+          "y": 1351.2055525367682
+        },
+        "config": {
+          "op": "<",
+          "left": "{{finGone}}",
+          "right": 4,
+          "progress": false
+        }
+      },
+      {
+        "id": "n_fin_gone_inc",
+        "kind": "math.incVar",
+        "position": {
+          "x": 1610.4376845199788,
+          "y": 1291.2055525367682
+        },
+        "config": {
+          "name": "finGone",
+          "current": "{{finGone}}",
+          "by": 1,
+          "progress": false
+        }
+      },
+      {
+        "id": "n_fin_gone_fail",
+        "kind": "fail",
+        "position": {
+          "x": 1610.4376845199788,
+          "y": 1411.2055525367682
+        },
+        "config": {
+          "message": "5 unverified accounts in a row had never been created on Ticketmaster; moved them to '{{tmRegion.site}} (not created)'. Put their emails on the Email tab to make them again"
+        }
+      },
+      {
+        "id": "n_nc_tc",
+        "kind": "tryCatch",
+        "position": {
+          "x": 812,
+          "y": -10
+        },
+        "config": {
+          "catchLog": "Nothing set aside for it in '{{tmRegion.site}} (not created)' either",
+          "catchLevel": "info",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_nc_pick",
+        "kind": "accounts.pick",
+        "position": {
+          "x": 812,
+          "y": -100
+        },
+        "config": {
+          "site": "{{tmRegion.site}} (not created)",
+          "emailLike": "{{identity.email}}",
+          "status": "unverified",
+          "into": "dbHit",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_nc_found",
+        "kind": "branch",
+        "position": {
+          "x": 992,
+          "y": -10
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{WAS_ERROR}}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_nc_log",
+        "kind": "log",
+        "position": {
+          "x": 1172,
+          "y": -100
+        },
+        "config": {
+          "level": "info",
+          "message": "{{identity.email}} was set aside because Ticketmaster never created it; trying it again"
+        }
       }
     ],
     "edges": [
@@ -6755,7 +6955,7 @@
         "id": "e_n_pre_branch_true",
         "from": "n_pre_branch",
         "fromPort": "true",
-        "to": "n_rs_only"
+        "to": "n_nc_tc"
       },
       {
         "id": "e_n_rs_only_true",
@@ -6845,7 +7045,7 @@
         "id": "e_n_rs_is_pw_false",
         "from": "n_rs_is_pw",
         "fromPort": "false",
-        "to": "n_rs_not_pw_fail"
+        "to": "n_rs_is_signup"
       },
       {
         "id": "e_n_rs_is_pw_true",
@@ -7535,7 +7735,7 @@
         "id": "e_n_acct_lost0_next",
         "from": "n_acct_lost0",
         "fromPort": "next",
-        "to": "n_region_pick"
+        "to": "n_acct_gone0"
       },
       {
         "id": "e_n_rs_email_next",
@@ -7812,13 +8012,133 @@
         "from": "n_fin_inbox",
         "fromPort": "false",
         "to": "n_fin_inbox_fail"
+      },
+      {
+        "id": "e_n_acct_gone0_next",
+        "from": "n_acct_gone0",
+        "fromPort": "next",
+        "to": "n_region_pick"
+      },
+      {
+        "id": "e_n_rs_is_signup_true",
+        "from": "n_rs_is_signup",
+        "fromPort": "true",
+        "to": "n_rs_remake_own"
+      },
+      {
+        "id": "e_n_rs_is_signup_false",
+        "from": "n_rs_is_signup",
+        "fromPort": "false",
+        "to": "n_rs_not_pw_fail"
+      },
+      {
+        "id": "e_n_rs_remake_own_true",
+        "from": "n_rs_remake_own",
+        "fromPort": "true",
+        "to": "n_rs_remake_log"
+      },
+      {
+        "id": "e_n_rs_remake_log_next",
+        "from": "n_rs_remake_log",
+        "fromPort": "next",
+        "to": "n_rs_remake_flag"
+      },
+      {
+        "id": "e_n_rs_remake_flag_next",
+        "from": "n_rs_remake_flag",
+        "fromPort": "next",
+        "to": "n_ar_check"
+      },
+      {
+        "id": "e_n_rs_remake_own_false",
+        "from": "n_rs_remake_own",
+        "fromPort": "false",
+        "to": "n_rs_gone_mode"
+      },
+      {
+        "id": "e_n_rs_gone_mode_true",
+        "from": "n_rs_gone_mode",
+        "fromPort": "true",
+        "to": "n_rs_gone_save"
+      },
+      {
+        "id": "e_n_rs_gone_mode_false",
+        "from": "n_rs_gone_mode",
+        "fromPort": "false",
+        "to": "n_rs_not_pw_fail"
+      },
+      {
+        "id": "e_n_rs_gone_save_next",
+        "from": "n_rs_gone_save",
+        "fromPort": "next",
+        "to": "n_rs_gone_log"
+      },
+      {
+        "id": "e_n_rs_gone_log_next",
+        "from": "n_rs_gone_log",
+        "fromPort": "next",
+        "to": "n_fin_gone_left"
+      },
+      {
+        "id": "e_n_fin_gone_left_true",
+        "from": "n_fin_gone_left",
+        "fromPort": "true",
+        "to": "n_fin_gone_inc"
+      },
+      {
+        "id": "e_n_fin_gone_inc_next",
+        "from": "n_fin_gone_inc",
+        "fromPort": "next",
+        "to": "n_fin_tc"
+      },
+      {
+        "id": "e_n_fin_gone_left_false",
+        "from": "n_fin_gone_left",
+        "fromPort": "false",
+        "to": "n_fin_gone_fail"
+      },
+      {
+        "id": "e_n_nc_tc_loop",
+        "from": "n_nc_tc",
+        "fromPort": "loop",
+        "to": "n_nc_pick"
+      },
+      {
+        "id": "e_n_nc_pick_next",
+        "from": "n_nc_pick",
+        "fromPort": "next",
+        "to": "n_nc_tc"
+      },
+      {
+        "id": "e_n_nc_tc_exit",
+        "from": "n_nc_tc",
+        "fromPort": "exit",
+        "to": "n_nc_found"
+      },
+      {
+        "id": "e_n_nc_found_true",
+        "from": "n_nc_found",
+        "fromPort": "true",
+        "to": "n_rs_only"
+      },
+      {
+        "id": "e_n_nc_found_false",
+        "from": "n_nc_found",
+        "fromPort": "false",
+        "to": "n_nc_log"
+      },
+      {
+        "id": "e_n_nc_log_next",
+        "from": "n_nc_log",
+        "fromPort": "next",
+        "to": "n_rs_haspw"
       }
     ],
     "start": "n_1",
     "author": {
       "name": "Sete_",
       "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
-      "signature": "Hd72gf5CmDuUOvxYCSGu3iiT9MCU5h09SkPcmHoUMfB2JEUBlbM/wWlUoXHKRrro6fV9ulmUZD1Z73TNLvBDDg=="
+      "signature": "+C/6g85R9bVeES77DJqirq4i93KAcVt3Hml7fIPQdRYvEi2mRfR37vj8rFHQBUodVMy22ODWNpTnvZiXnHfLDQ=="
     }
   }
 }

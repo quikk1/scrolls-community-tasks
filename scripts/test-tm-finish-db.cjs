@@ -1,4 +1,4 @@
-// "Only finish unverified accounts" works through the Database (0.4.7).
+// "Only finish unverified accounts" works through the Database (0.4.7, 0.4.8).
 // The Database is an in-memory fixture with the app's pick/save rules (filter
 // by id or site/status/email LIKE, newest createdAt first; save by id merges
 // and stamps updatedAt and the running profile). No Ticketmaster requests.
@@ -12,6 +12,8 @@
 // - No saved password: set aside, run stops, the next run moves on.
 // - Kept as unverified while claimed: stays "(finishing)"; create mode: "<site>".
 // - Email code needed with another run's inbox: stops with the Email tab hint.
+// - Never created on Ticketmaster: another email moves to "<site> (not created)"
+//   and the run takes the next; a run with that email picks the row up again.
 // Usage: node scripts/test-tm-finish-db.cjs <app-dir>
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -66,7 +68,7 @@ const sub = (start, keep, markers) => {
     .map(e => (markers[e.to] ? { ...e, to: `mark_${markers[e.to]}` } : e));
   return graph;
 };
-const pre = sub('n_acct_id0', new Set([...ids('n_acct_'), 'n_email_tries0', 'n_pre_tc', 'n_pre_pick', 'n_pre_branch', 'n_pre_fail', ...ids('n_rs_'), ...ids('n_fin_')]), { n_region_pick: 'region', n_2: 'open' });
+const pre = sub('n_acct_id0', new Set([...ids('n_acct_'), 'n_email_tries0', 'n_pre_tc', 'n_pre_pick', 'n_pre_branch', 'n_pre_fail', ...ids('n_rs_'), ...ids('n_fin_'), ...ids('n_nc_')]), { n_region_pick: 'region', n_2: 'open' });
 pre.edges = pre.edges.map(e => (e.to === 'mark_region' ? { ...e, to: 'n_pre_tc' } : e));
 
 const run = async (graph, { email = 'run@example.test', task = 'finish', profile = 'p1', vars = {} } = {}) => {
@@ -200,9 +202,42 @@ const seed = () => {
   }
   console.log('PASS email code: only with this run\'s inbox; otherwise stops with the Email tab hint');
 
+  // ---- Ticketmaster never created it (0.4.8): another email is set aside, the next run moves on;
+  // a run with that email later picks the same row up again.
+  {
+    seed();
+    let r1 = await run(pre);
+    assert.equal(r1.vars.get('tmAccountId'), 'new');
+    const gone = sub('n_rs_is_signup', new Set([...ids('n_rs_'), ...ids('n_fin_')]), { n_ar_check: 'signup', n_2: 'open' });
+    r1 = await run(gone, { vars: Object.fromEntries([...r1.vars].filter(([k]) => /^(tm|fin)/.test(k)).concat([['tmScreen', { kind: 'signup' }]])) });
+    assert.ifError(r1.error);
+    assert.equal(r1.reached, 'open');
+    assert.equal(rows.find(x => x.id === 'new').site, 'ticketmaster.com (not created)');
+    assert.equal(r1.vars.get('tmAccountId'), 'old', 'the same run goes on with the next account');
+    assert.ok(r1.logs.some(l => /Ticketmaster has no account for new@gmx.test; .*Moved it to 'ticketmaster.com \(not created\)'/.test(l.text)), JSON.stringify(r1.logs));
+    // Only finish never takes a set-aside account of another email.
+    let r2 = await run(pre, { profile: 'p3' });
+    assert.match(String(r2.error && r2.error.message), /No unverified Ticketmaster account left/);
+    // A run with that email (create) picks it up on the same row, with its saved password.
+    r2 = await run(pre, { email: 'new@gmx.test', task: 'create', profile: 'p4' });
+    assert.ifError(r2.error);
+    assert.equal(r2.reached, 'open');
+    assert.equal(r2.vars.get('tmAccountId'), 'new');
+    assert.equal(r2.vars.get('tmPassword'), 'pw-new');
+    assert.equal(r2.vars.get('tmResume'), 'yes');
+    assert.ok(r2.logs.some(l => /new@gmx.test was set aside because Ticketmaster never created it/.test(l.text)));
+    // Its sign-in shows the sign-up form again: the run signs it up (own email).
+    const r3 = await run(gone, { email: 'new@gmx.test', task: 'create', vars: { tmScreen: { kind: 'signup' }, tmEmail: 'new@gmx.test', tmAccountId: 'new', tmPassword: 'pw-new', tmResume: 'yes', finGone: 0 } });
+    assert.ifError(r3.error);
+    assert.equal(r3.reached, 'signup');
+    assert.equal(r3.vars.get('tmResume'), '');
+    assert.ok(!r2.logs.concat(r3.logs).some(l => /Step failed/.test(l.text)));
+  }
+  console.log('PASS an account Ticketmaster never created: other email set aside and the next taken; own email signed up again on the same row');
+
   // ---- Every typed/saved email is the account's.
   for (const n of original.nodes) {
-    if (['n_pre_tc', 'n_pre_pick', 'n_fin_own_pick', 'n_fin_inbox', 'n_fin_inbox_fail', 'n_acct_email0'].includes(n.id)) continue;
+    if (['n_pre_tc', 'n_pre_pick', 'n_fin_own_pick', 'n_fin_inbox', 'n_fin_inbox_fail', 'n_acct_email0', 'n_rs_remake_own', 'n_nc_pick', 'n_nc_log'].includes(n.id)) continue;
     assert.ok(!JSON.stringify(n.config).includes('{{identity.email}}'), `${n.id} still uses {{identity.email}}`);
   }
   console.log('PASS the account email ({{tmEmail}}) is typed, read and saved everywhere else');
