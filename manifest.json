@@ -1,7 +1,7 @@
 {
   "format": "arcana-marketplace/v1",
   "repository": "quikk1/scrolls-community-tasks",
-  "updatedAt": "2026-12-18",
+  "updatedAt": "2026-12-23",
   "tasks": [
     {
       "id": "tm",
@@ -98,8 +98,8 @@
     {
       "id": "outlook",
       "name": "Outlook Account Generator",
-      "description": "Creates Outlook/Hotmail accounts on the profile own browser engine (proxy + fingerprint + human input, to pass Microsoft Arkose signals). A generator, not an entry tool: it mints its own human-looking usernames (first+last+random digits) and rotates solar regional outlook.* domain table - no email list needed. Uses the current create-account surface (outlook.live.com/mail/?prompt=create_account, fluent=2): email + domain dropdown -> password -> country/birthdate -> first/last name -> FunCaptcha (Arkose) solve, submitted through the challenge-complete postMessage. Fails fast on taken emails, SMS gates, and flagged exit IPs. Run options: @hotmail.com toggle, optional backup email, inbox warm-up. Needs a captcha key in Key Vault; proxies recommended.",
-      "version": "2.4.0",
+      "description": "Creates Outlook/Hotmail accounts on the profile's own browser engine (proxy + fingerprint + human input). A generator, not an entry tool: it mints its own human-looking usernames (first+last+random digits) - no email list needed. Uses the current create-account surface (outlook.live.com/mail/?prompt=create_account, fluent=2): email + domain dropdown -> password -> country/birthdate (Fluent dropdowns) -> first/last name -> risk/verify -> challenge. Reads the risk/verify verdict explicitly (403 riskBlock is reported as such; state continue skips the challenge), handles both Arkose/FunCaptcha (reads the data[blob] in-page from the challenge iframe or challengeUrl and submits the solver token through challenge-complete) and HumanCaptcha (press-and-hold in the HUMAN iframe, waiting for its succeeded message with retries). Fails fast on taken emails, SMS gates, and flagged exit IPs. Optionally fills a backup email, saves to the Database, and opens the inbox once to warm the account. Needs a captcha key in Key Vault for Arkose; proxies recommended. Outlook gen.",
+      "version": "2.4.2",
       "author": {
         "name": "Sete_",
         "publicKey": "4ltw2LkHbMaYDjfkzo/3tj1n7Z+Vdash/uG8AyhdUwM="

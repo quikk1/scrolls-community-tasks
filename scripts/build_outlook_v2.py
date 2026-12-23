@@ -165,13 +165,19 @@ gate_script = (
     "var deadline = Date.now() + 45000;\n"
     "while (Date.now() < deadline) {\n"
     "  var t = (document.title || \"\").toLowerCase();\n"
-    "  if (t.indexOf(\"blocked\") !== -1) throw new Error(\"Account creation blocked at load - exit IP is flagged\");\n"
+    "  if (t.indexOf(\"blocked\") !== -1) {\n"
+    "    if (tries < 1) return { state: \"blocked\", tries: tries + 1, detail: \"title=\" + t.slice(0, 80) };\n"
+    "    throw new Error(\"Account creation blocked at load after one retry - exit IP is flagged\");\n"
+    "  }\n"
     "  if (document.querySelector(\"input[name='email']\")) return { state: \"ready\", tries: 0 };\n"
     "  if (t.indexOf(\"create your microsoft account\") !== -1 || t.indexOf(\"account\") !== -1) {\n"
     "    if (document.querySelector(\"input[name='email'], input[type='email']\")) return { state: \"ready\", tries: 0 };\n"
     "  }\n"
     "  var body = (document.body && (document.body.innerText || \"\"));\n"
-    "  if (/unusual activity|temporarily blocked|try again later|verify your identity/i.test(body)) throw new Error(\"Microsoft served a block page - rotate the exit IP\");\n"
+    "  if (/unusual activity|temporarily blocked|try again later|verify your identity/i.test(body)) {\n"
+    "    if (tries < 1) return { state: \"blocked\", tries: tries + 1, detail: \"block page\" };\n"
+    "    throw new Error(\"Microsoft served a block page after one retry - rotate the exit IP\");\n"
+    "  }\n"
     "  await sleep(500);\n"
     "}\n"
     "if (tries >= 1) {\n"
@@ -184,7 +190,7 @@ nodes.append(N("n_gate_form", "evaluate", 250, 640, {"into": "gate", "script": g
 E("n_gate_form", "n_gate_tc")
 E("n_gate_tc", "n_gate_branch", "exit")
 E("n_gate_tc", "n_gate_rotate", "catch")
-nodes.append(N("n_gate_rotate", "log", 250, 800, {"level": "warn", "message": "create_account load failed - retrying once, then the run fails so the engine rotates"}))
+nodes.append(N("n_gate_rotate", "log", 250, 800, {"level": "warn", "message": "create_account load failed again after the retry - failing so the engine rotates"}))
 E("n_gate_rotate", "n_gate_dead")
 nodes.append(N("n_gate_dead", "fail", 470, 800, {"message": "Signup page blocked or connection dead"}))
 
@@ -195,18 +201,104 @@ E("n_gate_branch", "n_gate_retry", "false")
 E("n_gate_retry", "n_goto")
 
 # ---- arm the Arkose blob hook before the challenge can load ----
-arm_script = (
-    "// Wrap fetch/XHR early and stash the Arkose data[blob] off the POST body.\n"
-    "if (!window.__scBlobHooked) {\n"
-    "  window.__scBlobHooked = true; window.__arkoseBlob = \"\";\n"
-    "  var pick = function (body) { if (!body) return \"\"; try { var s = typeof body === \"string\" ? body : \"\"; var m = s.match(/data%5Bblob%5D=([^&]+)/) || s.match(/data\\[blob\\]=([^&]+)/); return m ? decodeURIComponent(m[1]) : \"\"; } catch (e) { return \"\"; } };\n"
+arm_main = (
+    "(function(){\n"
+    "  if (window.__scRiskHooked) return;\n"
+    "  window.__scRiskHooked = true;\n"
+    "  window.__arkoseBlob = window.__arkoseBlob || '';\n"
+    "  var pick = function(body){\n"
+    "    if (!body) return '';\n"
+    "    try {\n"
+    "      var s = typeof body === 'string' ? body : '';\n"
+    "      var m = s.match(/data%5Bblob%5D=([^&]+)/) || s.match(/data\\[blob\\]=([^&]+)/);\n"
+    "      return m ? decodeURIComponent(m[1]) : '';\n"
+    "    } catch (e) { return ''; }\n"
+    "  };\n"
+    "  var setArkose = function(b){\n"
+    "    if (!b) return;\n"
+    "    window.__arkoseBlob = b;\n"
+    "    try { document.documentElement.setAttribute('data-sc-arkose', b); } catch (e) {}\n"
+    "  };\n"
+    "  var record = function(status, text){\n"
+    "    var out = { status: status, at: Date.now() };\n"
+    "    try {\n"
+    "      var j = JSON.parse(text);\n"
+    "      if (j && typeof j === 'object') {\n"
+    "        out.state = j.state || '';\n"
+    "        var cd = j.challengeDetails || {};\n"
+    "        var meta = (cd && cd.challengeMetadata) || j.challengeMetadata || {};\n"
+    "        out.challengeType = String(j.challengeType || cd.challengeType || '');\n"
+    "        out.challengeUrl = String(meta.challengeUrl || j.challengeUrl || '');\n"
+    "        if (j.error) {\n"
+    "          out.errorCode = String(j.error.code || '');\n"
+    "          out.errorMessage = String(j.error.message || '');\n"
+    "          out.innerError = String((j.error.innerError && j.error.innerError.code) || '');\n"
+    "        }\n"
+    "      }\n"
+    "    } catch (e) { out.raw = String(text || '').slice(0, 300); }\n"
+    "    try { document.documentElement.setAttribute('data-sc-risk', JSON.stringify(out)); } catch (e) {}\n"
+    "  };\n"
+    "  var isRisk = function(u){ return String(u).indexOf('/api/v1.0/risk/verify') !== -1; };\n"
+    "  var isGt2 = function(u){ return String(u).indexOf('client-api.arkoselabs.com/fc/gt2/public_key/') !== -1; };\n"
     "  var of = window.fetch;\n"
-    "  window.fetch = function (url, opts) { try { if (String(url).indexOf(\"client-api.arkoselabs.com/fc/gt2/public_key/\") !== -1) { var b = pick(opts && opts.body); if (b) window.__arkoseBlob = b; } } catch (e) {} return of.apply(this, arguments); };\n"
-    "  var oo = XMLHttpRequest.prototype.open, os = XMLHttpRequest.prototype.send;\n"
-    "  XMLHttpRequest.prototype.open = function (m, u) { this.__scUrl = u; return oo.apply(this, arguments); };\n"
-    "  XMLHttpRequest.prototype.send = function (body) { try { if (String(this.__scUrl).indexOf(\"client-api.arkoselabs.com/fc/gt2/public_key/\") !== -1) { var b = pick(body); if (b) window.__arkoseBlob = b; } } catch (e) {} return os.apply(this, arguments); };\n"
+    "  if (typeof of === 'function') {\n"
+    "    window.fetch = function(input, init){\n"
+    "      var url = typeof input === 'string' ? input : ((input && input.url) || '');\n"
+    "      try { if (isGt2(url)) setArkose(pick(init && init.body)); } catch (e) {}\n"
+    "      var p = of.apply(this, arguments);\n"
+    "      try {\n"
+    "        if (isRisk(url)) {\n"
+    "          p.then(function(res){\n"
+    "            try { res.clone().text().then(function(t){ record(res.status, t); }, function(){}); } catch (e) {}\n"
+    "          }, function(){});\n"
+    "        }\n"
+    "      } catch (e) {}\n"
+    "      return p;\n"
+    "    };\n"
+    "  }\n"
+    "  var oo = XMLHttpRequest.prototype.open;\n"
+    "  var os = XMLHttpRequest.prototype.send;\n"
+    "  XMLHttpRequest.prototype.open = function(m, u){ this.__scUrl = u; return oo.apply(this, arguments); };\n"
+    "  XMLHttpRequest.prototype.send = function(body){\n"
+    "    var xhr = this;\n"
+    "    try {\n"
+    "      if (isGt2(xhr.__scUrl)) setArkose(pick(body));\n"
+    "      if (isRisk(xhr.__scUrl)) {\n"
+    "        xhr.addEventListener('load', function(){ try { record(xhr.status, xhr.responseText); } catch (e) {} });\n"
+    "      }\n"
+    "    } catch (e) {}\n"
+    "    return os.apply(this, arguments);\n"
+    "  };\n"
+    "})();"
+)
+
+arm_script = (
+    "// Hook the page's own fetch/XHR for risk/verify and Arkose gt2 in the main\n"
+    "// world (evaluate runs isolated); publish the verdict on documentElement.\n"
+    "var src = " + json.dumps(arm_main) + ";\n"
+    "var ne = document.querySelector('script[nonce]');\n"
+    "var nonce = ne ? (ne.nonce || ne.getAttribute('nonce') || '') : '';\n"
+    "var s = document.createElement('script');\n"
+    "if (nonce) s.setAttribute('nonce', nonce);\n"
+    "s.textContent = src;\n"
+    "(document.head || document.documentElement).appendChild(s);\n"
+    "s.remove();\n"
+    "// Isolated-world copy of the message stream (HumanCaptcha protocol).\n"
+    "window.__scMsgs = window.__scMsgs || [];\n"
+    "if (!window.__scMsgsHooked) {\n"
+    "  window.__scMsgsHooked = true;\n"
+    "  window.addEventListener('message', function(e){\n"
+    "    try {\n"
+    "      var d = e.data;\n"
+    "      var o = (typeof d === 'string' && d.charAt(0) === '{') ? JSON.parse(d) : d;\n"
+    "      if (!o || typeof o !== 'object') return;\n"
+    "      var t = String(o.type || o.eventId || '');\n"
+    "      if (!t || t === 'cookie') return;\n"
+    "      window.__scMsgs.push({ type: t, origin: String(e.origin || ''), at: Date.now() });\n"
+    "    } catch (err) {}\n"
+    "  });\n"
     "}\n"
-    "return \"armed\";"
+    "return 'armed';"
 )
 nodes.append(N("n_arm_blob", "evaluate", 700, 560, {"into": "blobArmed", "script": arm_script}))
 E("n_arm_blob", "n_fill_email")
@@ -228,7 +320,10 @@ domain_script = (
     "function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\n"
     "var want = (\"@\" + ((\"{{wantDomain}}\" || \"outlook.com\").trim().toLowerCase()));\n"
     "var btn = document.querySelector(\"button#domainDropdownId\");\n"
-    "if (!btn) return (\"outlook.com\");\n"
+    "if (!btn) {\n"
+    "  if (want === \"@hotmail.com\") throw new Error(\"hotmail.com was requested but the domain dropdown is missing - retry the load or turn off hotmailDomain\");\n"
+    "  return (\"outlook.com\");\n"
+    "}\n"
     "var cur = (btn.innerText || \"\").trim().toLowerCase();\n"
     "if (cur.indexOf(\"@\") === 0 && cur === want) return cur.slice(1);\n"
     "btn.click();\n"
@@ -245,13 +340,19 @@ domain_script = (
     "  if (offered.length) break;\n"
     "  await sleep(250);\n"
     "}\n"
-    "if (!offered.length) { try { document.body.click(); } catch (e) {} return cur.indexOf(\"@\") === 0 ? cur.slice(1) : \"outlook.com\"; }\n"
+    "if (!offered.length) {\n"
+    "  try { document.body.click(); } catch (e) {}\n"
+    "  var fallback = cur.indexOf(\"@\") === 0 ? cur.slice(1) : \"outlook.com\";\n"
+    "  if (want === \"@hotmail.com\" && fallback !== \"hotmail.com\") throw new Error(\"hotmail.com was requested but no domain options were offered - retry the load or turn off hotmailDomain\");\n"
+    "  return fallback;\n"
+    "}\n"
     "var chosenTx = pickEl ? want : offered[0];\n"
     "if (!pickEl) {\n"
     "  var all = document.querySelectorAll(\"[role='option'], .fui-Option\");\n"
     "  for (var k = 0; k < all.length; k++) { var t2 = (all[k].innerText || \"\").trim().toLowerCase(); if (t2 === chosenTx) { pickEl = all[k]; break; } }\n"
     "}\n"
     "if (pickEl) pickEl.click();\n"
+    "if (want === \"@hotmail.com\" && chosenTx !== \"@hotmail.com\") throw new Error(\"hotmail.com was requested but the dropdown only offered \" + offered.join(\", \") + \" - retry the load or turn off hotmailDomain\");\n"
     "return chosenTx.slice(1);"
 )
 nodes.append(N("n_domain", "evaluate", 260, 700, {"into": "pickedDomain", "script": domain_script}))
@@ -379,27 +480,47 @@ geo_script = (
     "  }\n"
     "  return null;\n"
     "}\n"
-    "async function pickByIndex(btnSel, idx1, isSet){\n"
-    "  var btn = document.querySelector(btnSel); if (!btn) return \"no-btn:\" + btnSel;\n"
-    "  for (var attempt = 0; attempt < 2; attempt++) {\n"
+    "async function waitChange(btn, before, ms){ var t = Date.now() + ms; while (Date.now() < t) { var v = getVal(btn); if (v !== before && v !== \"\") return v; await sleep(100); } return \"\"; }\n"
+    "async function pickByIndex(btnSel, idx1, wantText){\n"
+    "  // Re-query the button on every attempt: the birthdate form mounts\n"
+    "  // progressively and a Fluent re-render replaces the button node, which\n"
+    "  // would leave a stale (detached) reference that ignores clicks/keys.\n"
+    "  for (var attempt = 0; attempt < 4; attempt++) {\n"
+    "    var btn = document.querySelector(btnSel);\n"
+    "    if (!btn) { await sleep(400); continue; }\n"
     "    var before = getVal(btn);\n"
     "    var lb = await openCombo(btn);\n"
     "    if (lb) {\n"
     "      // keyboard: ArrowDown idx1 times from the top, then Enter\n"
     "      var i; for (i = 0; i < idx1; i++) { press(btn, \"ArrowDown\"); await sleep(90); }\n"
-    "      press(btn, \"Enter\"); await sleep(300);\n"
-    "      if (getVal(btn) !== before && getVal(btn) !== \"\") return \"kbd:\" + getVal(btn);\n"
+    "      press(btn, \"Enter\");\n"
+    "      var got = await waitChange(btn, before, 600);\n"
+    "      if (got) return \"kbd:\" + got;\n"
     "      // fallback: click the nth option in the open listbox (portal-safe query)\n"
     "      var opts = document.querySelectorAll(\"[role='listbox'] [role='option'], [role='option'], .fui-Option\");\n"
     "      if (opts.length) {\n"
     "        var j = Math.max(1, Math.min(opts.length, idx1)) - 1;\n"
     "        try { opts[j].scrollIntoView({block:'nearest'}); } catch(e){}\n"
-    "        opts[j].click(); await sleep(300);\n"
-    "        if (getVal(btn) !== before && getVal(btn) !== \"\") return \"click:\" + getVal(btn);\n"
+    "        opts[j].click();\n"
+    "        got = await waitChange(btn, before, 500);\n"
+    "        if (got) return \"click:\" + got;\n"
+    "        if (wantText) {\n"
+    "          var w = String(wantText).trim().toLowerCase();\n"
+    "          for (var k = 0; k < opts.length; k++) {\n"
+    "            var tx = (opts[k].innerText || \"\").trim().toLowerCase();\n"
+    "            if (tx === w || tx.indexOf(w) === 0) {\n"
+    "              opts[k].click();\n"
+    "              got = await waitChange(btn, before, 500);\n"
+    "              if (got) return \"text:\" + got;\n"
+    "              break;\n"
+    "            }\n"
+    "          }\n"
+    "        }\n"
     "      }\n"
     "      // close any open list before retrying\n"
     "      press(btn, \"Escape\"); try { document.body.click(); } catch(e){} await sleep(300);\n"
     "    }\n"
+    "    await sleep(350 + Math.random() * 400);\n"
     "  }\n"
     "  return \"failed:\" + btnSel;\n"
     "}\n"
@@ -418,9 +539,9 @@ geo_script = (
     "  if (document.querySelector(\"button#BirthMonthDropdown\") || document.querySelector(\"input[name='BirthYear']\")) break;\n"
     "  await sleep(400);\n"
     "}\n"
-    "results.month = await pickByIndex(\"button#BirthMonthDropdown\", monthNum);\n"
+    "results.month = await pickByIndex(\"button#BirthMonthDropdown\", monthNum, parts[0]);\n"
     "await sleep(400 + Math.random() * 600);\n"
-    "results.day = await pickByIndex(\"button#BirthDayDropdown\", dayNum);\n"
+    "results.day = await pickByIndex(\"button#BirthDayDropdown\", dayNum, String(dayNum));\n"
     "await sleep(300 + Math.random() * 400);\n"
     "var y = document.querySelector(\"input[name='BirthYear']\");\n"
     "if (y) { y.focus(); y.value = \"\"; y.dispatchEvent(new Event(\"input\", { bubbles: true })); y.value = parts[3]; y.dispatchEvent(new Event(\"input\", { bubbles: true })); y.dispatchEvent(new Event(\"change\", { bubbles: true })); y.dispatchEvent(new Event(\"blur\", { bubbles: true })); }\n"
@@ -488,40 +609,150 @@ E("n_click_names_next", "n_sms_gate")
 
 # ---- pre-captcha gate / blocked / captcha frame ----
 sms_gate_script = (
-    "// After names: detect a block, an SMS/identity gate, the captcha frame, or a\n"
-    "// straight-through landing.\n"
+    "// After names: read the risk/verify verdict first, then classify the DOM.\n"
+    "// Returns one of: risk-block, continue, captcha-arkose, captcha-human,\n"
+    "// landed, sms-gate, timeout.\n"
     "function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\n"
     "function vis(el){if(!el)return false;var r=el.getBoundingClientRect();var s=getComputedStyle(el);return r.width>1&&r.height>1&&s.visibility!=='hidden'&&s.display!=='none';}\n"
+    "function readRisk(){ try { var t = document.documentElement.getAttribute('data-sc-risk'); return t ? JSON.parse(t) : null; } catch (e) { return null; } }\n"
+    "function classifyRisk(r){\n"
+    "  if (!r) return '';\n"
+    "  if (Number(r.status) === 403) return 'risk-block';\n"
+    "  var ct = String(r.challengeType || '');\n"
+    "  if (r.state === 'continue') return 'continue';\n"
+    "  if (ct === 'HumanCaptcha' || ct === 'human') return 'captcha-human';\n"
+    "  if (ct === 'Arkose' || ct === 'funcaptcha' || ct === 'FunCaptcha') return 'captcha-arkose';\n"
+    "  if (ct === 'TimerChallenge') return 'captcha-other';\n"
+    "  return '';\n"
+    "}\n"
     "var deadline = Date.now() + 30000;\n"
     "while (Date.now() < deadline) {\n"
-    "  var body = (document.body && document.body.innerText || \"\");\n"
-    "  if (/account creation has been blocked/i.test((document.title||\"\") + \" \" + body)) throw new Error(\"Account creation blocked after names step\");\n"
-    "  if (/When you need to prove|verify your phone|enter.*phone number|text you a code/i.test(body)) return \"sms-gate\";\n"
-    "  if (location.href.indexOf(\"account.microsoft.com\") !== -1 || location.href.indexOf(\"outlook.live.com/mail\") !== -1) return \"landed\";\n"
-    "  if (vis(document.querySelector(\"#enforcementFrame\"))) return \"captcha\";\n"
-    "  if (document.querySelector(\"iframe[src*='arkoselabs'], iframe[src*='funcaptcha']\")) return \"captcha\";\n"
+    "  var rv = classifyRisk(readRisk());\n"
+    "  if (rv) return rv;\n"
+    "  var body = (document.body && document.body.innerText || '');\n"
+    "  var hum = document.querySelector(\"iframe[data-testid='humanCaptchaIframe'], iframe[src*='hsprotect.net'], iframe[title='Verification challenge']\");\n"
+    "  if (hum && (vis(hum) || /Let's prove you're human|Press (and|&) hold/i.test((document.title||'') + ' ' + body))) return 'captcha-human';\n"
+    "  if (/account creation has been blocked/i.test((document.title||'') + ' ' + body)) {\n"
+    "    for (var i = 0; i < 10; i++) { await sleep(200); rv = classifyRisk(readRisk()); if (rv) return rv; }\n"
+    "    var risk = readRisk();\n"
+    "    var detail = risk ? ('risk status ' + risk.status + ' type ' + (risk.challengeType || '?') + ' state ' + (risk.state || '?')) : 'no risk/verify verdict observed';\n"
+    "    throw new Error('Account creation blocked after names step (' + detail + ')');\n"
+    "  }\n"
+    "  if (/When you need to prove|verify your phone|enter.*phone number|text you a code/i.test(body)) return 'sms-gate';\n"
+    "  if (location.href.indexOf('account.microsoft.com') !== -1 || location.href.indexOf('outlook.live.com/mail') !== -1) return 'landed';\n"
+    "  if (vis(document.querySelector('#enforcementFrame'))) return 'captcha-arkose';\n"
+    "  if (document.querySelector(\"iframe[src*='arkoselabs'], iframe[src*='funcaptcha']\")) return 'captcha-arkose';\n"
     "  await sleep(500);\n"
     "}\n"
-    "return \"timeout\";"
+    "return 'timeout';"
 )
 nodes.append(N("n_sms_gate", "evaluate", 40, 1600, {"into": "gateState", "script": sms_gate_script}))
 E("n_sms_gate", "n_gate2_branch")
-nodes.append(N("n_gate2_branch", "branch", 250, 1600, {"op": "==", "left": "{{gateState}}", "right": "captcha"}))
+nodes.append(N("n_gate2_branch", "branch", 250, 1600, {"op": "==", "left": "{{gateState}}", "right": "captcha-arkose"}))
 E("n_gate2_branch", "n_get_blob", "true")
+nodes.append(N("n_gate2_human_branch", "branch", 250, 1660, {"op": "==", "left": "{{gateState}}", "right": "captcha-human"}))
+E("n_gate2_branch", "n_gate2_human_branch", "false")
+E("n_gate2_human_branch", "n_human_init", "true")
+E("n_gate2_human_branch", "n_gate2_landed_branch", "false")
 # landed-early path skips captcha straight to landing confirm
 nodes.append(N("n_gate2_landed_branch", "branch", 250, 1740, {"op": "==", "left": "{{gateState}}", "right": "landed"}))
-E("n_gate2_branch", "n_gate2_landed_branch", "false")
 E("n_gate2_landed_branch", "n_land", "true")
-nodes.append(N("n_sms_gate_fail", "fail", 250, 1880, {"message": "Stopped before captcha: state={{gateState}} (SMS verification demanded or challenge never appeared)"}))
-E("n_gate2_landed_branch", "n_sms_gate_fail", "false")
+nodes.append(N("n_gate2_continue_branch", "branch", 430, 1660, {"op": "==", "left": "{{gateState}}", "right": "continue"}))
+E("n_gate2_landed_branch", "n_gate2_continue_branch", "false")
+E("n_gate2_continue_branch", "n_backup", "true")
+nodes.append(N("n_gate2_sms_branch", "branch", 610, 1660, {"op": "==", "left": "{{gateState}}", "right": "sms-gate"}))
+E("n_gate2_continue_branch", "n_gate2_sms_branch", "false")
+nodes.append(N("n_gate2_risk_branch", "branch", 790, 1660, {"op": "==", "left": "{{gateState}}", "right": "risk-block"}))
+E("n_gate2_sms_branch", "n_gate2_risk_branch", "false")
+E("n_gate2_risk_branch", "n_sms_gate_fail", "false")
+nodes.append(N("n_sms_gate_sms_fail", "fail", 610, 1800, {"message": "SMS/phone verification gate appeared after the names step (state={{gateState}}) - Microsoft wants a phone number for this signup"}))
+E("n_gate2_sms_branch", "n_sms_gate_sms_fail", "true")
+nodes.append(N("n_risk_block_fail", "fail", 790, 1800, {"message": "riskBlock: risk/verify returned 403 AADSTS7005116 (innerError riskBlock) - Microsoft blocked this signup after the names step. Wait for the cooldown (30+ min) before retrying; a Chrome-brand browser is more likely to be blocked than Edge."}))
+E("n_gate2_risk_branch", "n_risk_block_fail", "true")
+nodes.append(N("n_sms_gate_fail", "fail", 250, 1880, {"message": "Stopped before captcha: state={{gateState}} (SMS verification demanded, risk/verify timed out, or an unhandled challenge appeared)"}))
+
+# ---- HumanCaptcha press-and-hold loop (no token; iframe postMessage) ----
+nodes.append(N("n_human_init", "setVar", 250, 1800, {"name": "humanTries", "value": "0", "progress": False}))
+E("n_human_init", "n_human_mark")
+nodes.append(N("n_human_mark", "evaluate", 250, 1860, {"into": "humanMarked", "script": (
+    "// Record the attempt window and make sure the isolated-world message listener exists.\n"
+    "window.__scMsgs = window.__scMsgs || [];\n"
+    "if (!window.__scMsgsHooked) {\n"
+    "  window.__scMsgsHooked = true;\n"
+    "  window.addEventListener('message', function(e){\n"
+    "    try {\n"
+    "      var d = e.data;\n"
+    "      var o = (typeof d === 'string' && d.charAt(0) === '{') ? JSON.parse(d) : d;\n"
+    "      if (!o || typeof o !== 'object') return;\n"
+    "      var t = String(o.type || o.eventId || '');\n"
+    "      if (!t || t === 'cookie') return;\n"
+    "      window.__scMsgs.push({ type: t, origin: String(e.origin || ''), at: Date.now() });\n"
+    "    } catch (err) {}\n"
+    "  });\n"
+    "}\n"
+    "window.__scHumanStart = Date.now();\n"
+    "return 'marked';"
+)}))
+E("n_human_mark", "n_human_click")
+nodes.append(N("n_human_click", "click", 250, 1920, {"selector": "iframe[data-testid=\"humanCaptchaIframe\"] >> internal:control=enter-frame >> #px-captcha", "instant": True, "delayMs": 10000, "timeoutMs": 25000}))
+E("n_human_click", "n_human_wait")
+nodes.append(N("n_human_wait", "evaluate", 250, 1980, {"into": "humanState", "script": (
+    "// Wait for the HUMAN iframe's succeeded/failed postMessage after the hold.\n"
+    "function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\n"
+    "var start = Number(window.__scHumanStart) || 0;\n"
+    "var deadline = Date.now() + 15000;\n"
+    "for (;;) {\n"
+    "  var msgs = window.__scMsgs || [];\n"
+    "  var ok = false, failedAt = 0;\n"
+    "  for (var i = 0; i < msgs.length; i++) {\n"
+    "    var m = msgs[i]; if (!m || Number(m.at || 0) < start) continue;\n"
+    "    if (m.type === 'succeeded') ok = true;\n"
+    "    if (m.type === 'failed') failedAt = Number(m.at || 0);\n"
+    "  }\n"
+    "  if (ok) return 'ok';\n"
+    "  if (failedAt && Date.now() - failedAt > 1200) return 'failed';\n"
+    "  var body = (document.body && document.body.innerText) || '';\n"
+    "  var challengeShown = /Press (and|&) hold|Human Challenge/i.test(body) || !!document.querySelector(\"iframe[data-testid='humanCaptchaIframe'], iframe[src*='hsprotect.net']\");\n"
+    "  if (!challengeShown && (location.href.indexOf('account.microsoft.com') !== -1 || location.href.indexOf('outlook.live.com/mail') !== -1 || document.querySelector(\"input[type='email']\"))) return 'ok';\n"
+    "  if (Date.now() >= deadline) return failedAt ? 'failed' : 'timeout';\n"
+    "  await sleep(300);\n"
+    "}"
+)}))
+E("n_human_wait", "n_human_ok_branch")
+nodes.append(N("n_human_ok_branch", "branch", 250, 2040, {"op": "==", "left": "{{humanState}}", "right": "ok"}))
+E("n_human_ok_branch", "n_backup", "true")
+E("n_human_ok_branch", "n_human_retry_branch", "false")
+nodes.append(N("n_human_retry_branch", "branch", 430, 2120, {"op": "<", "left": "{{humanTries}}", "right": "2"}))
+E("n_human_retry_branch", "n_human_inc", "true")
+E("n_human_retry_branch", "n_human_fail", "false")
+nodes.append(N("n_human_inc", "math.incVar", 430, 2200, {"name": "humanTries", "current": "{{humanTries}}", "by": 1}))
+E("n_human_inc", "n_human_dwell")
+nodes.append(N("n_human_dwell", "dwell", 430, 2280, {"ms": 3500}))
+E("n_human_dwell", "n_human_mark")
+nodes.append(N("n_human_fail", "fail", 610, 2200, {"message": "HumanCaptcha press-and-hold was not accepted after 3 attempts (last state={{humanState}}) - wait for the widget to re-render or retry the run"}))
 
 # ---- captcha ----
 get_blob_script = (
-    "// Read the stashed Arkose data[blob]; give the challenge a moment to POST.\n"
+    "// Read the stashed Arkose data[blob]; fall back to the challenge iframe src\n"
+    "// or risk/verify challengeUrl. The blob can contain literal + / =, so use a\n"
+    "// raw regex + decodeURIComponent (not URLSearchParams, which turns + into a space).\n"
     "function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\n"
+    "function fromUrl(u){ try { var m = String(u || '').match(/[?&]data=([^&]*)/); return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }\n"
+    "function readRisk(){ try { var t = document.documentElement.getAttribute('data-sc-risk'); return t ? JSON.parse(t) : null; } catch (e) { return null; } }\n"
+    "var risk = readRisk();\n"
+    "if (risk && (risk.challengeType === 'HumanCaptcha' || risk.challengeType === 'human')) return '';\n"
     "var deadline = Date.now() + 20000;\n"
-    "while (Date.now() < deadline) { if (window.__arkoseBlob) return window.__arkoseBlob; await sleep(400); }\n"
-    "return \"\";"
+    "while (Date.now() < deadline) {\n"
+    "  var b = document.documentElement.getAttribute('data-sc-arkose') || '';\n"
+    "  if (!b) {\n"
+    "    var f = document.querySelector(\"iframe[src*='arkoselabs'][src*='data='], iframe[src*='funcaptcha'][src*='data=']\");\n"
+    "    if (f) b = fromUrl(f.getAttribute('src') || f.src || '');\n"
+    "  }\n"
+    "  if (!b && risk && risk.challengeUrl) b = fromUrl(risk.challengeUrl);\n"
+    "  if (b) return b;\n"
+    "  await sleep(400);\n"
+    "}\n"
+    "return '';"
 )
 nodes.append(N("n_get_blob", "evaluate", 40, 1740, {"into": "arkoseBlob", "script": get_blob_script}))
 E("n_get_blob", "n_captcha")
@@ -672,23 +903,12 @@ nodes.append(N("n_done", "noop", 1780, 1740, {}))
 
 # ---- assemble ----
 meta_desc = (
-    "Creates Outlook/Hotmail accounts on the profile's own browser engine (proxy + "
-    "fingerprint + human input, to pass Microsoft's Arkose signals). A generator, not an "
-    "entry tool: it mints its own human-looking usernames (first+last+random digits) - "
-    "no email list needed. Uses the "
-    "current create-account surface (outlook.live.com/mail/?prompt=create_account, "
-    "fluent=2): email + domain dropdown -> password -> country/birthdate (Fluent "
-    "dropdowns) -> first/last name -> FunCaptcha (Arkose) solve. Captures the Arkose "
-    "data[blob] in-page, gets the token from the configured solver, and submits it "
-    "through the challenge-complete postMessage so the cross-origin enforcement frame is "
-    "never a problem. Fails fast on taken emails, SMS gates, and flagged exit IPs. "
-    "Optionally fills a backup email, saves to the Database, and opens the inbox once to "
-    "warm the account. Needs a captcha key in Key Vault; proxies recommended. Outlook gen."
+    "Creates Outlook/Hotmail accounts on the profile's own browser engine (proxy + fingerprint + human input). A generator, not an entry tool: it mints its own human-looking usernames (first+last+random digits) - no email list needed. Uses the current create-account surface (outlook.live.com/mail/?prompt=create_account, fluent=2): email + domain dropdown -> password -> country/birthdate (Fluent dropdowns) -> first/last name -> risk/verify -> challenge. Reads the risk/verify verdict explicitly (403 riskBlock is reported as such; state continue skips the challenge), handles both Arkose/FunCaptcha (reads the data[blob] in-page from the challenge iframe or challengeUrl and submits the solver token through challenge-complete) and HumanCaptcha (press-and-hold in the HUMAN iframe, waiting for its succeeded message with retries). Fails fast on taken emails, SMS gates, and flagged exit IPs. Optionally fills a backup email, saves to the Database, and opens the inbox once to warm the account. Needs a captcha key in Key Vault for Arkose; proxies recommended. Outlook gen."
 )
 
 graph = collections.OrderedDict()
 graph["schemaVersion"] = 1
-graph["version"] = "2.4.0"
+graph["version"] = "2.4.2"
 graph["metadata"] = {
     "id": "outlook",
     "name": "Outlook Account Generator",
@@ -722,7 +942,8 @@ graph["metadata"] = {
 }
 graph["permissions"] = ["accounts", "browser", "captcha", "evaluate"]
 graph["variables"] = [
-    {"name": "gateTries", "value": "0"}
+    {"name": "gateTries", "initial": "0"},
+    {"name": "humanTries", "initial": "0"}
 ]
 graph["start"] = "n_start"
 graph["nodes"] = nodes
@@ -763,7 +984,7 @@ graph["runSchema"] = {
     ]
 }
 
-out = {"format": "arcana-task/v1", "exportedAt": "2026-09-30T00:00:00.000Z", "graph": graph}
+out = {"format": "arcana-task/v1", "exportedAt": "2026-12-23T00:00:00.000Z", "graph": graph}
 
 # validate
 ids = {n["id"] for n in nodes}

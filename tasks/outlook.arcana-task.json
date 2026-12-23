@@ -1,14 +1,14 @@
 {
   "format": "arcana-task/v1",
-  "exportedAt": "2026-09-30T00:00:00.000Z",
+  "exportedAt": "2026-12-23T00:00:00.000Z",
   "graph": {
     "schemaVersion": 1,
-    "version": "2.4.0",
+    "version": "2.4.2",
     "metadata": {
       "id": "outlook",
       "name": "Outlook Account Generator",
       "class": "account-generator",
-      "description": "Creates Outlook/Hotmail accounts on the profile's own browser engine (proxy + fingerprint + human input, to pass Microsoft's Arkose signals). A generator, not an entry tool: it mints its own human-looking usernames (first+last+random digits) - no email list needed. Uses the current create-account surface (outlook.live.com/mail/?prompt=create_account, fluent=2): email + domain dropdown -> password -> country/birthdate (Fluent dropdowns) -> first/last name -> FunCaptcha (Arkose) solve. Captures the Arkose data[blob] in-page, gets the token from the configured solver, and submits it through the challenge-complete postMessage so the cross-origin enforcement frame is never a problem. Fails fast on taken emails, SMS gates, and flagged exit IPs. Optionally fills a backup email, saves to the Database, and opens the inbox once to warm the account. Needs a captcha key in Key Vault; proxies recommended. Outlook gen.",
+      "description": "Creates Outlook/Hotmail accounts on the profile's own browser engine (proxy + fingerprint + human input). A generator, not an entry tool: it mints its own human-looking usernames (first+last+random digits) - no email list needed. Uses the current create-account surface (outlook.live.com/mail/?prompt=create_account, fluent=2): email + domain dropdown -> password -> country/birthdate (Fluent dropdowns) -> first/last name -> risk/verify -> challenge. Reads the risk/verify verdict explicitly (403 riskBlock is reported as such; state continue skips the challenge), handles both Arkose/FunCaptcha (reads the data[blob] in-page from the challenge iframe or challengeUrl and submits the solver token through challenge-complete) and HumanCaptcha (press-and-hold in the HUMAN iframe, waiting for its succeeded message with retries). Fails fast on taken emails, SMS gates, and flagged exit IPs. Optionally fills a backup email, saves to the Database, and opens the inbox once to warm the account. Needs a captcha key in Key Vault for Arkose; proxies recommended. Outlook gen.",
       "tags": [
         "outlook",
         "hotmail",
@@ -50,7 +50,11 @@
     "variables": [
       {
         "name": "gateTries",
-        "value": "0"
+        "initial": "0"
+      },
+      {
+        "name": "humanTries",
+        "initial": "0"
       }
     ],
     "start": "n_start",
@@ -299,7 +303,7 @@
         },
         "config": {
           "into": "gate",
-          "script": "// Load gate for the fluent=2 signup surface. The mail app redirects to\n// signup.live.com/signup?...&fluent=2 and renders 'Create your Microsoft\n// account'. Wait for the email box or the heading, detect a block/redirect.\nfunction sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\nvar tries = Number(\"{{gateTries}}\") || 0;\nvar deadline = Date.now() + 45000;\nwhile (Date.now() < deadline) {\n  var t = (document.title || \"\").toLowerCase();\n  if (t.indexOf(\"blocked\") !== -1) throw new Error(\"Account creation blocked at load - exit IP is flagged\");\n  if (document.querySelector(\"input[name='email']\")) return { state: \"ready\", tries: 0 };\n  if (t.indexOf(\"create your microsoft account\") !== -1 || t.indexOf(\"account\") !== -1) {\n    if (document.querySelector(\"input[name='email'], input[type='email']\")) return { state: \"ready\", tries: 0 };\n  }\n  var body = (document.body && (document.body.innerText || \"\"));\n  if (/unusual activity|temporarily blocked|try again later|verify your identity/i.test(body)) throw new Error(\"Microsoft served a block page - rotate the exit IP\");\n  await sleep(500);\n}\nif (tries >= 1) {\n  var ti = (document.title || \"\").slice(0, 80); var u = \"\"; try { u = location.href.slice(0, 80); } catch (e) {}\n  throw new Error(\"create_account page never rendered the email box. title='\" + ti + \"' url=\" + u);\n}\nreturn { state: \"reload\", tries: tries + 1 };"
+          "script": "// Load gate for the fluent=2 signup surface. The mail app redirects to\n// signup.live.com/signup?...&fluent=2 and renders 'Create your Microsoft\n// account'. Wait for the email box or the heading, detect a block/redirect.\nfunction sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\nvar tries = Number(\"{{gateTries}}\") || 0;\nvar deadline = Date.now() + 45000;\nwhile (Date.now() < deadline) {\n  var t = (document.title || \"\").toLowerCase();\n  if (t.indexOf(\"blocked\") !== -1) {\n    if (tries < 1) return { state: \"blocked\", tries: tries + 1, detail: \"title=\" + t.slice(0, 80) };\n    throw new Error(\"Account creation blocked at load after one retry - exit IP is flagged\");\n  }\n  if (document.querySelector(\"input[name='email']\")) return { state: \"ready\", tries: 0 };\n  if (t.indexOf(\"create your microsoft account\") !== -1 || t.indexOf(\"account\") !== -1) {\n    if (document.querySelector(\"input[name='email'], input[type='email']\")) return { state: \"ready\", tries: 0 };\n  }\n  var body = (document.body && (document.body.innerText || \"\"));\n  if (/unusual activity|temporarily blocked|try again later|verify your identity/i.test(body)) {\n    if (tries < 1) return { state: \"blocked\", tries: tries + 1, detail: \"block page\" };\n    throw new Error(\"Microsoft served a block page after one retry - rotate the exit IP\");\n  }\n  await sleep(500);\n}\nif (tries >= 1) {\n  var ti = (document.title || \"\").slice(0, 80); var u = \"\"; try { u = location.href.slice(0, 80); } catch (e) {}\n  throw new Error(\"create_account page never rendered the email box. title='\" + ti + \"' url=\" + u);\n}\nreturn { state: \"reload\", tries: tries + 1 };"
         }
       },
       {
@@ -311,7 +315,7 @@
         },
         "config": {
           "level": "warn",
-          "message": "create_account load failed - retrying once, then the run fails so the engine rotates"
+          "message": "create_account load failed again after the retry - failing so the engine rotates"
         }
       },
       {
@@ -360,7 +364,7 @@
         },
         "config": {
           "into": "blobArmed",
-          "script": "// Wrap fetch/XHR early and stash the Arkose data[blob] off the POST body.\nif (!window.__scBlobHooked) {\n  window.__scBlobHooked = true; window.__arkoseBlob = \"\";\n  var pick = function (body) { if (!body) return \"\"; try { var s = typeof body === \"string\" ? body : \"\"; var m = s.match(/data%5Bblob%5D=([^&]+)/) || s.match(/data\\[blob\\]=([^&]+)/); return m ? decodeURIComponent(m[1]) : \"\"; } catch (e) { return \"\"; } };\n  var of = window.fetch;\n  window.fetch = function (url, opts) { try { if (String(url).indexOf(\"client-api.arkoselabs.com/fc/gt2/public_key/\") !== -1) { var b = pick(opts && opts.body); if (b) window.__arkoseBlob = b; } } catch (e) {} return of.apply(this, arguments); };\n  var oo = XMLHttpRequest.prototype.open, os = XMLHttpRequest.prototype.send;\n  XMLHttpRequest.prototype.open = function (m, u) { this.__scUrl = u; return oo.apply(this, arguments); };\n  XMLHttpRequest.prototype.send = function (body) { try { if (String(this.__scUrl).indexOf(\"client-api.arkoselabs.com/fc/gt2/public_key/\") !== -1) { var b = pick(body); if (b) window.__arkoseBlob = b; } } catch (e) {} return os.apply(this, arguments); };\n}\nreturn \"armed\";"
+          "script": "// Hook the page's own fetch/XHR for risk/verify and Arkose gt2 in the main\n// world (evaluate runs isolated); publish the verdict on documentElement.\nvar src = \"(function(){\\n  if (window.__scRiskHooked) return;\\n  window.__scRiskHooked = true;\\n  window.__arkoseBlob = window.__arkoseBlob || '';\\n  var pick = function(body){\\n    if (!body) return '';\\n    try {\\n      var s = typeof body === 'string' ? body : '';\\n      var m = s.match(/data%5Bblob%5D=([^&]+)/) || s.match(/data\\\\[blob\\\\]=([^&]+)/);\\n      return m ? decodeURIComponent(m[1]) : '';\\n    } catch (e) { return ''; }\\n  };\\n  var setArkose = function(b){\\n    if (!b) return;\\n    window.__arkoseBlob = b;\\n    try { document.documentElement.setAttribute('data-sc-arkose', b); } catch (e) {}\\n  };\\n  var record = function(status, text){\\n    var out = { status: status, at: Date.now() };\\n    try {\\n      var j = JSON.parse(text);\\n      if (j && typeof j === 'object') {\\n        out.state = j.state || '';\\n        var cd = j.challengeDetails || {};\\n        var meta = (cd && cd.challengeMetadata) || j.challengeMetadata || {};\\n        out.challengeType = String(j.challengeType || cd.challengeType || '');\\n        out.challengeUrl = String(meta.challengeUrl || j.challengeUrl || '');\\n        if (j.error) {\\n          out.errorCode = String(j.error.code || '');\\n          out.errorMessage = String(j.error.message || '');\\n          out.innerError = String((j.error.innerError && j.error.innerError.code) || '');\\n        }\\n      }\\n    } catch (e) { out.raw = String(text || '').slice(0, 300); }\\n    try { document.documentElement.setAttribute('data-sc-risk', JSON.stringify(out)); } catch (e) {}\\n  };\\n  var isRisk = function(u){ return String(u).indexOf('/api/v1.0/risk/verify') !== -1; };\\n  var isGt2 = function(u){ return String(u).indexOf('client-api.arkoselabs.com/fc/gt2/public_key/') !== -1; };\\n  var of = window.fetch;\\n  if (typeof of === 'function') {\\n    window.fetch = function(input, init){\\n      var url = typeof input === 'string' ? input : ((input && input.url) || '');\\n      try { if (isGt2(url)) setArkose(pick(init && init.body)); } catch (e) {}\\n      var p = of.apply(this, arguments);\\n      try {\\n        if (isRisk(url)) {\\n          p.then(function(res){\\n            try { res.clone().text().then(function(t){ record(res.status, t); }, function(){}); } catch (e) {}\\n          }, function(){});\\n        }\\n      } catch (e) {}\\n      return p;\\n    };\\n  }\\n  var oo = XMLHttpRequest.prototype.open;\\n  var os = XMLHttpRequest.prototype.send;\\n  XMLHttpRequest.prototype.open = function(m, u){ this.__scUrl = u; return oo.apply(this, arguments); };\\n  XMLHttpRequest.prototype.send = function(body){\\n    var xhr = this;\\n    try {\\n      if (isGt2(xhr.__scUrl)) setArkose(pick(body));\\n      if (isRisk(xhr.__scUrl)) {\\n        xhr.addEventListener('load', function(){ try { record(xhr.status, xhr.responseText); } catch (e) {} });\\n      }\\n    } catch (e) {}\\n    return os.apply(this, arguments);\\n  };\\n})();\";\nvar ne = document.querySelector('script[nonce]');\nvar nonce = ne ? (ne.nonce || ne.getAttribute('nonce') || '') : '';\nvar s = document.createElement('script');\nif (nonce) s.setAttribute('nonce', nonce);\ns.textContent = src;\n(document.head || document.documentElement).appendChild(s);\ns.remove();\n// Isolated-world copy of the message stream (HumanCaptcha protocol).\nwindow.__scMsgs = window.__scMsgs || [];\nif (!window.__scMsgsHooked) {\n  window.__scMsgsHooked = true;\n  window.addEventListener('message', function(e){\n    try {\n      var d = e.data;\n      var o = (typeof d === 'string' && d.charAt(0) === '{') ? JSON.parse(d) : d;\n      if (!o || typeof o !== 'object') return;\n      var t = String(o.type || o.eventId || '');\n      if (!t || t === 'cookie') return;\n      window.__scMsgs.push({ type: t, origin: String(e.origin || ''), at: Date.now() });\n    } catch (err) {}\n  });\n}\nreturn 'armed';"
         }
       },
       {
@@ -388,7 +392,7 @@
         },
         "config": {
           "into": "pickedDomain",
-          "script": "// Domain is a Fluent dropdown (button#domainDropdownId) whose options are\n// .fui-Option / [role=option] with text like '@outlook.com'. The live surface\n// offers only a short list (e.g. @outlook.com, @outlook.in, @hotmail.com), so\n// we pick from what is ACTUALLY offered: prefer the wanted domain, else fall\n// back to the first offered option. Never fails on domain. Returns the picked\n// domain (no @) so the full address is built from reality.\nfunction sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\nvar want = (\"@\" + ((\"{{wantDomain}}\" || \"outlook.com\").trim().toLowerCase()));\nvar btn = document.querySelector(\"button#domainDropdownId\");\nif (!btn) return (\"outlook.com\");\nvar cur = (btn.innerText || \"\").trim().toLowerCase();\nif (cur.indexOf(\"@\") === 0 && cur === want) return cur.slice(1);\nbtn.click();\nvar deadline = Date.now() + 9000; var offered = []; var pickEl = null;\nwhile (Date.now() < deadline) {\n  var opts = document.querySelectorAll(\"[role='option'], .fui-Option\");\n  offered = []; pickEl = null;\n  for (var i = 0; i < opts.length; i++) {\n    var tx = (opts[i].innerText || \"\").trim().toLowerCase();\n    if (!tx || tx.indexOf(\"@\") !== 0) continue;\n    offered.push(tx);\n    if (tx === want) pickEl = opts[i];\n  }\n  if (offered.length) break;\n  await sleep(250);\n}\nif (!offered.length) { try { document.body.click(); } catch (e) {} return cur.indexOf(\"@\") === 0 ? cur.slice(1) : \"outlook.com\"; }\nvar chosenTx = pickEl ? want : offered[0];\nif (!pickEl) {\n  var all = document.querySelectorAll(\"[role='option'], .fui-Option\");\n  for (var k = 0; k < all.length; k++) { var t2 = (all[k].innerText || \"\").trim().toLowerCase(); if (t2 === chosenTx) { pickEl = all[k]; break; } }\n}\nif (pickEl) pickEl.click();\nreturn chosenTx.slice(1);"
+          "script": "// Domain is a Fluent dropdown (button#domainDropdownId) whose options are\n// .fui-Option / [role=option] with text like '@outlook.com'. The live surface\n// offers only a short list (e.g. @outlook.com, @outlook.in, @hotmail.com), so\n// we pick from what is ACTUALLY offered: prefer the wanted domain, else fall\n// back to the first offered option. Never fails on domain. Returns the picked\n// domain (no @) so the full address is built from reality.\nfunction sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\nvar want = (\"@\" + ((\"{{wantDomain}}\" || \"outlook.com\").trim().toLowerCase()));\nvar btn = document.querySelector(\"button#domainDropdownId\");\nif (!btn) {\n  if (want === \"@hotmail.com\") throw new Error(\"hotmail.com was requested but the domain dropdown is missing - retry the load or turn off hotmailDomain\");\n  return (\"outlook.com\");\n}\nvar cur = (btn.innerText || \"\").trim().toLowerCase();\nif (cur.indexOf(\"@\") === 0 && cur === want) return cur.slice(1);\nbtn.click();\nvar deadline = Date.now() + 9000; var offered = []; var pickEl = null;\nwhile (Date.now() < deadline) {\n  var opts = document.querySelectorAll(\"[role='option'], .fui-Option\");\n  offered = []; pickEl = null;\n  for (var i = 0; i < opts.length; i++) {\n    var tx = (opts[i].innerText || \"\").trim().toLowerCase();\n    if (!tx || tx.indexOf(\"@\") !== 0) continue;\n    offered.push(tx);\n    if (tx === want) pickEl = opts[i];\n  }\n  if (offered.length) break;\n  await sleep(250);\n}\nif (!offered.length) {\n  try { document.body.click(); } catch (e) {}\n  var fallback = cur.indexOf(\"@\") === 0 ? cur.slice(1) : \"outlook.com\";\n  if (want === \"@hotmail.com\" && fallback !== \"hotmail.com\") throw new Error(\"hotmail.com was requested but no domain options were offered - retry the load or turn off hotmailDomain\");\n  return fallback;\n}\nvar chosenTx = pickEl ? want : offered[0];\nif (!pickEl) {\n  var all = document.querySelectorAll(\"[role='option'], .fui-Option\");\n  for (var k = 0; k < all.length; k++) { var t2 = (all[k].innerText || \"\").trim().toLowerCase(); if (t2 === chosenTx) { pickEl = all[k]; break; } }\n}\nif (pickEl) pickEl.click();\nif (want === \"@hotmail.com\" && chosenTx !== \"@hotmail.com\") throw new Error(\"hotmail.com was requested but the dropdown only offered \" + offered.join(\", \") + \" - retry the load or turn off hotmailDomain\");\nreturn chosenTx.slice(1);"
         }
       },
       {
@@ -513,7 +517,7 @@
         },
         "config": {
           "into": "geoSet",
-          "script": "// Country + birthdate page (fluent=2). Country/Birth month/Birth day are\n// Fluent dropdown buttons; Birth year is a number input. Click a dropdown,\n// then click the matching [role=option]. Empty country leaves the geo default.\nfunction sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\nfunction vis(el){if(!el)return false;var r=el.getBoundingClientRect();var s=getComputedStyle(el);return r.width>1&&r.height>1&&s.visibility!=='hidden'&&s.display!=='none';}\n// Fluent v9 comboboxes (role=combobox, aria-expanded, a portaled listbox).\n// Clicking the portaled [role=option] node is unreliable - it mounts in a\n// body-level layer and the click can miss. The locale- and markup-proof way\n// is KEYBOARD, exactly how a human uses it: focus the button, open with\n// Enter/ArrowDown, ArrowDown to the index, Enter to commit. Verify via the\n// button's value/aria-invalid clearing; fall back to clicking the option.\nfunction key(el, type, k){ el.dispatchEvent(new KeyboardEvent(type, { key: k, code: k, bubbles: true, cancelable: true })); }\nfunction press(el, k){ key(el,'keydown',k); key(el,'keyup',k); }\nfunction getVal(btn){ var s = btn.querySelector(\"[data-testid='truncatedSelectedText']\"); var t = ((s && s.innerText) || btn.innerText || \"\").trim(); var v = btn.getAttribute(\"value\") || \"\"; return (v || t); }\nasync function openCombo(btn){\n  btn.focus(); await sleep(150);\n  btn.click(); await sleep(300);\n  if (btn.getAttribute(\"aria-expanded\") !== \"true\") { press(btn, \"Enter\"); await sleep(300); }\n  if (btn.getAttribute(\"aria-expanded\") !== \"true\") { press(btn, \"ArrowDown\"); await sleep(300); }\n  var deadline = Date.now() + 8000;\n  while (Date.now() < deadline) {\n    var lb = document.querySelector(\"[role='listbox']\");\n    if (lb) return lb;\n    if (btn.getAttribute(\"aria-expanded\") === \"true\") return document.querySelector(\"[role='listbox']\") || btn;\n    await sleep(200);\n  }\n  return null;\n}\nasync function pickByIndex(btnSel, idx1, isSet){\n  var btn = document.querySelector(btnSel); if (!btn) return \"no-btn:\" + btnSel;\n  for (var attempt = 0; attempt < 2; attempt++) {\n    var before = getVal(btn);\n    var lb = await openCombo(btn);\n    if (lb) {\n      // keyboard: ArrowDown idx1 times from the top, then Enter\n      var i; for (i = 0; i < idx1; i++) { press(btn, \"ArrowDown\"); await sleep(90); }\n      press(btn, \"Enter\"); await sleep(300);\n      if (getVal(btn) !== before && getVal(btn) !== \"\") return \"kbd:\" + getVal(btn);\n      // fallback: click the nth option in the open listbox (portal-safe query)\n      var opts = document.querySelectorAll(\"[role='listbox'] [role='option'], [role='option'], .fui-Option\");\n      if (opts.length) {\n        var j = Math.max(1, Math.min(opts.length, idx1)) - 1;\n        try { opts[j].scrollIntoView({block:'nearest'}); } catch(e){}\n        opts[j].click(); await sleep(300);\n        if (getVal(btn) !== before && getVal(btn) !== \"\") return \"click:\" + getVal(btn);\n      }\n      // close any open list before retrying\n      press(btn, \"Escape\"); try { document.body.click(); } catch(e){} await sleep(300);\n    }\n  }\n  return \"failed:\" + btnSel;\n}\nvar parts = \"{{dob}}\".split(\"|\");\n// parts: [monthName, monthNum, day, year]\nvar monthNum = parseInt(parts[1], 10) || 6;\nvar dayNum = parseInt(parts[2], 10) || 15;\nvar results = {};\n// Country is AUTO-SET from the exit IP's geo (e.g. value=ES) and must NOT be\n// overridden - a proxy/country mismatch is a flag. We leave it alone. Only\n// month/day/year are ours to fill. Wait for the birthdate page to settle\n// first - the fields mount progressively after the password Next.\nvar readyDeadline = Date.now() + 30000;\nwhile (Date.now() < readyDeadline) {\n  if (/account creation has been blocked/i.test((document.title||\"\")+\" \"+(document.body&&document.body.innerText||\"\"))) throw new Error(\"Account creation blocked at birthdate step\");\n  if (document.querySelector(\"button#BirthMonthDropdown\") || document.querySelector(\"input[name='BirthYear']\")) break;\n  await sleep(400);\n}\nresults.month = await pickByIndex(\"button#BirthMonthDropdown\", monthNum);\nawait sleep(400 + Math.random() * 600);\nresults.day = await pickByIndex(\"button#BirthDayDropdown\", dayNum);\nawait sleep(300 + Math.random() * 400);\nvar y = document.querySelector(\"input[name='BirthYear']\");\nif (y) { y.focus(); y.value = \"\"; y.dispatchEvent(new Event(\"input\", { bubbles: true })); y.value = parts[3]; y.dispatchEvent(new Event(\"input\", { bubbles: true })); y.dispatchEvent(new Event(\"change\", { bubbles: true })); y.dispatchEvent(new Event(\"blur\", { bubbles: true })); }\n// only month/day are mandatory here; surface a failure on either loudly\nvar bad = []; [\"month\", \"day\"].forEach(function (k) { var v = String(results[k] || \"\"); if (v.indexOf(\"failed\") === 0 || v.indexOf(\"no-btn\") === 0 || v.indexOf(\"no-list\") === 0) bad.push(k + \"=\" + v); });\nif (bad.length) throw new Error(\"birthdate fields not set: \" + bad.join(\", \"));\nreturn \"done:\" + JSON.stringify(results);"
+          "script": "// Country + birthdate page (fluent=2). Country/Birth month/Birth day are\n// Fluent dropdown buttons; Birth year is a number input. Click a dropdown,\n// then click the matching [role=option]. Empty country leaves the geo default.\nfunction sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\nfunction vis(el){if(!el)return false;var r=el.getBoundingClientRect();var s=getComputedStyle(el);return r.width>1&&r.height>1&&s.visibility!=='hidden'&&s.display!=='none';}\n// Fluent v9 comboboxes (role=combobox, aria-expanded, a portaled listbox).\n// Clicking the portaled [role=option] node is unreliable - it mounts in a\n// body-level layer and the click can miss. The locale- and markup-proof way\n// is KEYBOARD, exactly how a human uses it: focus the button, open with\n// Enter/ArrowDown, ArrowDown to the index, Enter to commit. Verify via the\n// button's value/aria-invalid clearing; fall back to clicking the option.\nfunction key(el, type, k){ el.dispatchEvent(new KeyboardEvent(type, { key: k, code: k, bubbles: true, cancelable: true })); }\nfunction press(el, k){ key(el,'keydown',k); key(el,'keyup',k); }\nfunction getVal(btn){ var s = btn.querySelector(\"[data-testid='truncatedSelectedText']\"); var t = ((s && s.innerText) || btn.innerText || \"\").trim(); var v = btn.getAttribute(\"value\") || \"\"; return (v || t); }\nasync function openCombo(btn){\n  btn.focus(); await sleep(150);\n  btn.click(); await sleep(300);\n  if (btn.getAttribute(\"aria-expanded\") !== \"true\") { press(btn, \"Enter\"); await sleep(300); }\n  if (btn.getAttribute(\"aria-expanded\") !== \"true\") { press(btn, \"ArrowDown\"); await sleep(300); }\n  var deadline = Date.now() + 8000;\n  while (Date.now() < deadline) {\n    var lb = document.querySelector(\"[role='listbox']\");\n    if (lb) return lb;\n    if (btn.getAttribute(\"aria-expanded\") === \"true\") return document.querySelector(\"[role='listbox']\") || btn;\n    await sleep(200);\n  }\n  return null;\n}\nasync function waitChange(btn, before, ms){ var t = Date.now() + ms; while (Date.now() < t) { var v = getVal(btn); if (v !== before && v !== \"\") return v; await sleep(100); } return \"\"; }\nasync function pickByIndex(btnSel, idx1, wantText){\n  // Re-query the button on every attempt: the birthdate form mounts\n  // progressively and a Fluent re-render replaces the button node, which\n  // would leave a stale (detached) reference that ignores clicks/keys.\n  for (var attempt = 0; attempt < 4; attempt++) {\n    var btn = document.querySelector(btnSel);\n    if (!btn) { await sleep(400); continue; }\n    var before = getVal(btn);\n    var lb = await openCombo(btn);\n    if (lb) {\n      // keyboard: ArrowDown idx1 times from the top, then Enter\n      var i; for (i = 0; i < idx1; i++) { press(btn, \"ArrowDown\"); await sleep(90); }\n      press(btn, \"Enter\");\n      var got = await waitChange(btn, before, 600);\n      if (got) return \"kbd:\" + got;\n      // fallback: click the nth option in the open listbox (portal-safe query)\n      var opts = document.querySelectorAll(\"[role='listbox'] [role='option'], [role='option'], .fui-Option\");\n      if (opts.length) {\n        var j = Math.max(1, Math.min(opts.length, idx1)) - 1;\n        try { opts[j].scrollIntoView({block:'nearest'}); } catch(e){}\n        opts[j].click();\n        got = await waitChange(btn, before, 500);\n        if (got) return \"click:\" + got;\n        if (wantText) {\n          var w = String(wantText).trim().toLowerCase();\n          for (var k = 0; k < opts.length; k++) {\n            var tx = (opts[k].innerText || \"\").trim().toLowerCase();\n            if (tx === w || tx.indexOf(w) === 0) {\n              opts[k].click();\n              got = await waitChange(btn, before, 500);\n              if (got) return \"text:\" + got;\n              break;\n            }\n          }\n        }\n      }\n      // close any open list before retrying\n      press(btn, \"Escape\"); try { document.body.click(); } catch(e){} await sleep(300);\n    }\n    await sleep(350 + Math.random() * 400);\n  }\n  return \"failed:\" + btnSel;\n}\nvar parts = \"{{dob}}\".split(\"|\");\n// parts: [monthName, monthNum, day, year]\nvar monthNum = parseInt(parts[1], 10) || 6;\nvar dayNum = parseInt(parts[2], 10) || 15;\nvar results = {};\n// Country is AUTO-SET from the exit IP's geo (e.g. value=ES) and must NOT be\n// overridden - a proxy/country mismatch is a flag. We leave it alone. Only\n// month/day/year are ours to fill. Wait for the birthdate page to settle\n// first - the fields mount progressively after the password Next.\nvar readyDeadline = Date.now() + 30000;\nwhile (Date.now() < readyDeadline) {\n  if (/account creation has been blocked/i.test((document.title||\"\")+\" \"+(document.body&&document.body.innerText||\"\"))) throw new Error(\"Account creation blocked at birthdate step\");\n  if (document.querySelector(\"button#BirthMonthDropdown\") || document.querySelector(\"input[name='BirthYear']\")) break;\n  await sleep(400);\n}\nresults.month = await pickByIndex(\"button#BirthMonthDropdown\", monthNum, parts[0]);\nawait sleep(400 + Math.random() * 600);\nresults.day = await pickByIndex(\"button#BirthDayDropdown\", dayNum, String(dayNum));\nawait sleep(300 + Math.random() * 400);\nvar y = document.querySelector(\"input[name='BirthYear']\");\nif (y) { y.focus(); y.value = \"\"; y.dispatchEvent(new Event(\"input\", { bubbles: true })); y.value = parts[3]; y.dispatchEvent(new Event(\"input\", { bubbles: true })); y.dispatchEvent(new Event(\"change\", { bubbles: true })); y.dispatchEvent(new Event(\"blur\", { bubbles: true })); }\n// only month/day are mandatory here; surface a failure on either loudly\nvar bad = []; [\"month\", \"day\"].forEach(function (k) { var v = String(results[k] || \"\"); if (v.indexOf(\"failed\") === 0 || v.indexOf(\"no-btn\") === 0 || v.indexOf(\"no-list\") === 0) bad.push(k + \"=\" + v); });\nif (bad.length) throw new Error(\"birthdate fields not set: \" + bad.join(\", \"));\nreturn \"done:\" + JSON.stringify(results);"
         }
       },
       {
@@ -617,7 +621,7 @@
         },
         "config": {
           "into": "gateState",
-          "script": "// After names: detect a block, an SMS/identity gate, the captcha frame, or a\n// straight-through landing.\nfunction sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\nfunction vis(el){if(!el)return false;var r=el.getBoundingClientRect();var s=getComputedStyle(el);return r.width>1&&r.height>1&&s.visibility!=='hidden'&&s.display!=='none';}\nvar deadline = Date.now() + 30000;\nwhile (Date.now() < deadline) {\n  var body = (document.body && document.body.innerText || \"\");\n  if (/account creation has been blocked/i.test((document.title||\"\") + \" \" + body)) throw new Error(\"Account creation blocked after names step\");\n  if (/When you need to prove|verify your phone|enter.*phone number|text you a code/i.test(body)) return \"sms-gate\";\n  if (location.href.indexOf(\"account.microsoft.com\") !== -1 || location.href.indexOf(\"outlook.live.com/mail\") !== -1) return \"landed\";\n  if (vis(document.querySelector(\"#enforcementFrame\"))) return \"captcha\";\n  if (document.querySelector(\"iframe[src*='arkoselabs'], iframe[src*='funcaptcha']\")) return \"captcha\";\n  await sleep(500);\n}\nreturn \"timeout\";"
+          "script": "// After names: read the risk/verify verdict first, then classify the DOM.\n// Returns one of: risk-block, continue, captcha-arkose, captcha-human,\n// landed, sms-gate, timeout.\nfunction sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\nfunction vis(el){if(!el)return false;var r=el.getBoundingClientRect();var s=getComputedStyle(el);return r.width>1&&r.height>1&&s.visibility!=='hidden'&&s.display!=='none';}\nfunction readRisk(){ try { var t = document.documentElement.getAttribute('data-sc-risk'); return t ? JSON.parse(t) : null; } catch (e) { return null; } }\nfunction classifyRisk(r){\n  if (!r) return '';\n  if (Number(r.status) === 403) return 'risk-block';\n  var ct = String(r.challengeType || '');\n  if (r.state === 'continue') return 'continue';\n  if (ct === 'HumanCaptcha' || ct === 'human') return 'captcha-human';\n  if (ct === 'Arkose' || ct === 'funcaptcha' || ct === 'FunCaptcha') return 'captcha-arkose';\n  if (ct === 'TimerChallenge') return 'captcha-other';\n  return '';\n}\nvar deadline = Date.now() + 30000;\nwhile (Date.now() < deadline) {\n  var rv = classifyRisk(readRisk());\n  if (rv) return rv;\n  var body = (document.body && document.body.innerText || '');\n  var hum = document.querySelector(\"iframe[data-testid='humanCaptchaIframe'], iframe[src*='hsprotect.net'], iframe[title='Verification challenge']\");\n  if (hum && (vis(hum) || /Let's prove you're human|Press (and|&) hold/i.test((document.title||'') + ' ' + body))) return 'captcha-human';\n  if (/account creation has been blocked/i.test((document.title||'') + ' ' + body)) {\n    for (var i = 0; i < 10; i++) { await sleep(200); rv = classifyRisk(readRisk()); if (rv) return rv; }\n    var risk = readRisk();\n    var detail = risk ? ('risk status ' + risk.status + ' type ' + (risk.challengeType || '?') + ' state ' + (risk.state || '?')) : 'no risk/verify verdict observed';\n    throw new Error('Account creation blocked after names step (' + detail + ')');\n  }\n  if (/When you need to prove|verify your phone|enter.*phone number|text you a code/i.test(body)) return 'sms-gate';\n  if (location.href.indexOf('account.microsoft.com') !== -1 || location.href.indexOf('outlook.live.com/mail') !== -1) return 'landed';\n  if (vis(document.querySelector('#enforcementFrame'))) return 'captcha-arkose';\n  if (document.querySelector(\"iframe[src*='arkoselabs'], iframe[src*='funcaptcha']\")) return 'captcha-arkose';\n  await sleep(500);\n}\nreturn 'timeout';"
         }
       },
       {
@@ -630,7 +634,20 @@
         "config": {
           "op": "==",
           "left": "{{gateState}}",
-          "right": "captcha"
+          "right": "captcha-arkose"
+        }
+      },
+      {
+        "id": "n_gate2_human_branch",
+        "kind": "branch",
+        "position": {
+          "x": 250,
+          "y": 1660
+        },
+        "config": {
+          "op": "==",
+          "left": "{{gateState}}",
+          "right": "captcha-human"
         }
       },
       {
@@ -647,6 +664,67 @@
         }
       },
       {
+        "id": "n_gate2_continue_branch",
+        "kind": "branch",
+        "position": {
+          "x": 430,
+          "y": 1660
+        },
+        "config": {
+          "op": "==",
+          "left": "{{gateState}}",
+          "right": "continue"
+        }
+      },
+      {
+        "id": "n_gate2_sms_branch",
+        "kind": "branch",
+        "position": {
+          "x": 610,
+          "y": 1660
+        },
+        "config": {
+          "op": "==",
+          "left": "{{gateState}}",
+          "right": "sms-gate"
+        }
+      },
+      {
+        "id": "n_gate2_risk_branch",
+        "kind": "branch",
+        "position": {
+          "x": 790,
+          "y": 1660
+        },
+        "config": {
+          "op": "==",
+          "left": "{{gateState}}",
+          "right": "risk-block"
+        }
+      },
+      {
+        "id": "n_sms_gate_sms_fail",
+        "kind": "fail",
+        "position": {
+          "x": 610,
+          "y": 1800
+        },
+        "config": {
+          "message": "SMS/phone verification gate appeared after the names step (state={{gateState}}) - Microsoft wants a phone number for this signup"
+        }
+      },
+      {
+        "id": "n_risk_block_fail",
+        "kind": "fail",
+        "position": {
+          "x": 790,
+          "y": 1800
+        },
+        "config": {
+          "message": "riskBlock: risk/verify returned 403 AADSTS7005116 (innerError riskBlock) - Microsoft blocked this signup after the names step. Wait for the cooldown (30+ min) before retrying; a Chrome-brand browser is more likely to be blocked than Edge."
+        }
+      },
+      {
         "id": "n_sms_gate_fail",
         "kind": "fail",
         "position": {
@@ -654,7 +732,119 @@
           "y": 1880
         },
         "config": {
-          "message": "Stopped before captcha: state={{gateState}} (SMS verification demanded or challenge never appeared)"
+          "message": "Stopped before captcha: state={{gateState}} (SMS verification demanded, risk/verify timed out, or an unhandled challenge appeared)"
+        }
+      },
+      {
+        "id": "n_human_init",
+        "kind": "setVar",
+        "position": {
+          "x": 250,
+          "y": 1800
+        },
+        "config": {
+          "name": "humanTries",
+          "value": "0",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_human_mark",
+        "kind": "evaluate",
+        "position": {
+          "x": 250,
+          "y": 1860
+        },
+        "config": {
+          "into": "humanMarked",
+          "script": "// Record the attempt window and make sure the isolated-world message listener exists.\nwindow.__scMsgs = window.__scMsgs || [];\nif (!window.__scMsgsHooked) {\n  window.__scMsgsHooked = true;\n  window.addEventListener('message', function(e){\n    try {\n      var d = e.data;\n      var o = (typeof d === 'string' && d.charAt(0) === '{') ? JSON.parse(d) : d;\n      if (!o || typeof o !== 'object') return;\n      var t = String(o.type || o.eventId || '');\n      if (!t || t === 'cookie') return;\n      window.__scMsgs.push({ type: t, origin: String(e.origin || ''), at: Date.now() });\n    } catch (err) {}\n  });\n}\nwindow.__scHumanStart = Date.now();\nreturn 'marked';"
+        }
+      },
+      {
+        "id": "n_human_click",
+        "kind": "click",
+        "position": {
+          "x": 250,
+          "y": 1920
+        },
+        "config": {
+          "selector": "iframe[data-testid=\"humanCaptchaIframe\"] >> internal:control=enter-frame >> #px-captcha",
+          "instant": true,
+          "delayMs": 10000,
+          "timeoutMs": 25000
+        }
+      },
+      {
+        "id": "n_human_wait",
+        "kind": "evaluate",
+        "position": {
+          "x": 250,
+          "y": 1980
+        },
+        "config": {
+          "into": "humanState",
+          "script": "// Wait for the HUMAN iframe's succeeded/failed postMessage after the hold.\nfunction sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\nvar start = Number(window.__scHumanStart) || 0;\nvar deadline = Date.now() + 15000;\nfor (;;) {\n  var msgs = window.__scMsgs || [];\n  var ok = false, failedAt = 0;\n  for (var i = 0; i < msgs.length; i++) {\n    var m = msgs[i]; if (!m || Number(m.at || 0) < start) continue;\n    if (m.type === 'succeeded') ok = true;\n    if (m.type === 'failed') failedAt = Number(m.at || 0);\n  }\n  if (ok) return 'ok';\n  if (failedAt && Date.now() - failedAt > 1200) return 'failed';\n  var body = (document.body && document.body.innerText) || '';\n  var challengeShown = /Press (and|&) hold|Human Challenge/i.test(body) || !!document.querySelector(\"iframe[data-testid='humanCaptchaIframe'], iframe[src*='hsprotect.net']\");\n  if (!challengeShown && (location.href.indexOf('account.microsoft.com') !== -1 || location.href.indexOf('outlook.live.com/mail') !== -1 || document.querySelector(\"input[type='email']\"))) return 'ok';\n  if (Date.now() >= deadline) return failedAt ? 'failed' : 'timeout';\n  await sleep(300);\n}"
+        }
+      },
+      {
+        "id": "n_human_ok_branch",
+        "kind": "branch",
+        "position": {
+          "x": 250,
+          "y": 2040
+        },
+        "config": {
+          "op": "==",
+          "left": "{{humanState}}",
+          "right": "ok"
+        }
+      },
+      {
+        "id": "n_human_retry_branch",
+        "kind": "branch",
+        "position": {
+          "x": 430,
+          "y": 2120
+        },
+        "config": {
+          "op": "<",
+          "left": "{{humanTries}}",
+          "right": "2"
+        }
+      },
+      {
+        "id": "n_human_inc",
+        "kind": "math.incVar",
+        "position": {
+          "x": 430,
+          "y": 2200
+        },
+        "config": {
+          "name": "humanTries",
+          "current": "{{humanTries}}",
+          "by": 1
+        }
+      },
+      {
+        "id": "n_human_dwell",
+        "kind": "dwell",
+        "position": {
+          "x": 430,
+          "y": 2280
+        },
+        "config": {
+          "ms": 3500
+        }
+      },
+      {
+        "id": "n_human_fail",
+        "kind": "fail",
+        "position": {
+          "x": 610,
+          "y": 2200
+        },
+        "config": {
+          "message": "HumanCaptcha press-and-hold was not accepted after 3 attempts (last state={{humanState}}) - wait for the widget to re-render or retry the run"
         }
       },
       {
@@ -666,7 +856,7 @@
         },
         "config": {
           "into": "arkoseBlob",
-          "script": "// Read the stashed Arkose data[blob]; give the challenge a moment to POST.\nfunction sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\nvar deadline = Date.now() + 20000;\nwhile (Date.now() < deadline) { if (window.__arkoseBlob) return window.__arkoseBlob; await sleep(400); }\nreturn \"\";"
+          "script": "// Read the stashed Arkose data[blob]; fall back to the challenge iframe src\n// or risk/verify challengeUrl. The blob can contain literal + / =, so use a\n// raw regex + decodeURIComponent (not URLSearchParams, which turns + into a space).\nfunction sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\nfunction fromUrl(u){ try { var m = String(u || '').match(/[?&]data=([^&]*)/); return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }\nfunction readRisk(){ try { var t = document.documentElement.getAttribute('data-sc-risk'); return t ? JSON.parse(t) : null; } catch (e) { return null; } }\nvar risk = readRisk();\nif (risk && (risk.challengeType === 'HumanCaptcha' || risk.challengeType === 'human')) return '';\nvar deadline = Date.now() + 20000;\nwhile (Date.now() < deadline) {\n  var b = document.documentElement.getAttribute('data-sc-arkose') || '';\n  if (!b) {\n    var f = document.querySelector(\"iframe[src*='arkoselabs'][src*='data='], iframe[src*='funcaptcha'][src*='data=']\");\n    if (f) b = fromUrl(f.getAttribute('src') || f.src || '');\n  }\n  if (!b && risk && risk.challengeUrl) b = fromUrl(risk.challengeUrl);\n  if (b) return b;\n  await sleep(400);\n}\nreturn '';"
         }
       },
       {
@@ -1120,118 +1310,226 @@
         "id": "e45",
         "from": "n_gate2_branch",
         "fromPort": "false",
-        "to": "n_gate2_landed_branch"
+        "to": "n_gate2_human_branch"
       },
       {
         "id": "e46",
+        "from": "n_gate2_human_branch",
+        "fromPort": "true",
+        "to": "n_human_init"
+      },
+      {
+        "id": "e47",
+        "from": "n_gate2_human_branch",
+        "fromPort": "false",
+        "to": "n_gate2_landed_branch"
+      },
+      {
+        "id": "e48",
         "from": "n_gate2_landed_branch",
         "fromPort": "true",
         "to": "n_land"
       },
       {
-        "id": "e47",
+        "id": "e49",
         "from": "n_gate2_landed_branch",
+        "fromPort": "false",
+        "to": "n_gate2_continue_branch"
+      },
+      {
+        "id": "e50",
+        "from": "n_gate2_continue_branch",
+        "fromPort": "true",
+        "to": "n_backup"
+      },
+      {
+        "id": "e51",
+        "from": "n_gate2_continue_branch",
+        "fromPort": "false",
+        "to": "n_gate2_sms_branch"
+      },
+      {
+        "id": "e52",
+        "from": "n_gate2_sms_branch",
+        "fromPort": "false",
+        "to": "n_gate2_risk_branch"
+      },
+      {
+        "id": "e53",
+        "from": "n_gate2_risk_branch",
         "fromPort": "false",
         "to": "n_sms_gate_fail"
       },
       {
-        "id": "e48",
+        "id": "e54",
+        "from": "n_gate2_sms_branch",
+        "fromPort": "true",
+        "to": "n_sms_gate_sms_fail"
+      },
+      {
+        "id": "e55",
+        "from": "n_gate2_risk_branch",
+        "fromPort": "true",
+        "to": "n_risk_block_fail"
+      },
+      {
+        "id": "e56",
+        "from": "n_human_init",
+        "fromPort": "next",
+        "to": "n_human_mark"
+      },
+      {
+        "id": "e57",
+        "from": "n_human_mark",
+        "fromPort": "next",
+        "to": "n_human_click"
+      },
+      {
+        "id": "e58",
+        "from": "n_human_click",
+        "fromPort": "next",
+        "to": "n_human_wait"
+      },
+      {
+        "id": "e59",
+        "from": "n_human_wait",
+        "fromPort": "next",
+        "to": "n_human_ok_branch"
+      },
+      {
+        "id": "e60",
+        "from": "n_human_ok_branch",
+        "fromPort": "true",
+        "to": "n_backup"
+      },
+      {
+        "id": "e61",
+        "from": "n_human_ok_branch",
+        "fromPort": "false",
+        "to": "n_human_retry_branch"
+      },
+      {
+        "id": "e62",
+        "from": "n_human_retry_branch",
+        "fromPort": "true",
+        "to": "n_human_inc"
+      },
+      {
+        "id": "e63",
+        "from": "n_human_retry_branch",
+        "fromPort": "false",
+        "to": "n_human_fail"
+      },
+      {
+        "id": "e64",
+        "from": "n_human_inc",
+        "fromPort": "next",
+        "to": "n_human_dwell"
+      },
+      {
+        "id": "e65",
+        "from": "n_human_dwell",
+        "fromPort": "next",
+        "to": "n_human_mark"
+      },
+      {
+        "id": "e66",
         "from": "n_get_blob",
         "fromPort": "next",
         "to": "n_captcha"
       },
       {
-        "id": "e49",
+        "id": "e67",
         "from": "n_captcha",
         "fromPort": "next",
         "to": "n_submit_token"
       },
       {
-        "id": "e50",
+        "id": "e68",
         "from": "n_submit_token",
         "fromPort": "next",
         "to": "n_backup"
       },
       {
-        "id": "e51",
+        "id": "e69",
         "from": "n_backup",
         "fromPort": "next",
         "to": "n_backup_branch"
       },
       {
-        "id": "e52",
+        "id": "e70",
         "from": "n_backup_branch",
         "fromPort": "true",
         "to": "n_backup_have"
       },
       {
-        "id": "e53",
+        "id": "e71",
         "from": "n_backup_branch",
         "fromPort": "false",
         "to": "n_land"
       },
       {
-        "id": "e54",
+        "id": "e72",
         "from": "n_backup_have",
         "fromPort": "true",
         "to": "n_backup_fill"
       },
       {
-        "id": "e55",
+        "id": "e73",
         "from": "n_backup_have",
         "fromPort": "false",
         "to": "n_land"
       },
       {
-        "id": "e56",
+        "id": "e74",
         "from": "n_backup_fill",
         "fromPort": "next",
         "to": "n_backup_click"
       },
       {
-        "id": "e57",
+        "id": "e75",
         "from": "n_backup_click",
         "fromPort": "next",
         "to": "n_land"
       },
       {
-        "id": "e58",
+        "id": "e76",
         "from": "n_land",
         "fromPort": "next",
         "to": "n_dismiss"
       },
       {
-        "id": "e59",
+        "id": "e77",
         "from": "n_dismiss",
         "fromPort": "next",
         "to": "n_save"
       },
       {
-        "id": "e60",
+        "id": "e78",
         "from": "n_save",
         "fromPort": "next",
         "to": "n_warmup_check"
       },
       {
-        "id": "e61",
+        "id": "e79",
         "from": "n_warmup_check",
         "fromPort": "true",
         "to": "n_warmup"
       },
       {
-        "id": "e62",
+        "id": "e80",
         "from": "n_warmup",
         "fromPort": "next",
         "to": "n_warmup_dwell"
       },
       {
-        "id": "e63",
+        "id": "e81",
         "from": "n_warmup_dwell",
         "fromPort": "next",
         "to": "n_done"
       },
       {
-        "id": "e64",
+        "id": "e82",
         "from": "n_warmup_check",
         "fromPort": "false",
         "to": "n_done"
