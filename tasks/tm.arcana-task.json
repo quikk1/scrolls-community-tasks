@@ -1,6 +1,6 @@
 {
   "format": "arcana-task/v1",
-  "exportedAt": "2026-12-23T18:26:11.522Z",
+  "exportedAt": "2026-12-24T04:20:26.870Z",
   "graph": {
     "schemaVersion": 1,
     "metadata": {
@@ -22,7 +22,7 @@
       "imap",
       "sms"
     ],
-    "version": "0.4.8",
+    "version": "0.4.9",
     "variables": [],
     "runSchema": {
       "schemaVersion": 1,
@@ -70,6 +70,25 @@
           "headed": {
             "label": "Show browser windows",
             "default": false
+          },
+          "browser": {
+            "allow": [
+              "nova",
+              "chrome",
+              "compat",
+              "alt"
+            ],
+            "devices": {
+              "alt": {
+                "windows": 34,
+                "mac": 33,
+                "android": 33
+              }
+            },
+            "versions": {
+              "148": 50,
+              "159": 50
+            }
           }
         }
       },
@@ -8138,7 +8157,7 @@
     "author": {
       "name": "Sete_",
       "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
-      "signature": "+C/6g85R9bVeES77DJqirq4i93KAcVt3Hml7fIPQdRYvEi2mRfR37vj8rFHQBUodVMy22ODWNpTnvZiXnHfLDQ=="
+      "signature": "7KShlW24fi8Js4pNG1w7HS+GhYXOgxTlsjNaZ8vR2Omn8deNpikajGbbdtMbVbBlJmGhap0klMHxb2MJlbgiBA=="
     }
   }
 }
