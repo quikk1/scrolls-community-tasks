@@ -104,7 +104,7 @@ const TITLES = { '/blank': 'Anmelden', '/bap-frame': 'Your Browsing Activity Has
     assert.match(single, /Date\.now\(\) \+ 4000/, 'the sign-in check polls 4 s at a time');
 
     // ---- Sign-in wait.
-    const wait = sub('n_anti2_check_w0', new Set([...ids('n_anti2_check'), 'n_anti2_branch', 'n_anti2_evidence', 'n_anti_fail']), { n_cmp_email_find: 'form' });
+    const wait = sub('n_anti2_check_w0', new Set([...ids('n_anti2_check'), 'n_anti2_branch', 'n_anti2_evidence', 'n_anti_fail', 'n_cert_anti', 'n_cert_anti_fail']), { n_cmp_email_find: 'form' });
     let r = await run(wait, '/slow');
     assert.ifError(r.error);
     assert.equal(r.reached, 'form', 'form after 15 s');
@@ -121,7 +121,7 @@ const TITLES = { '/blank': 'Anmelden', '/bap-frame': 'Your Browsing Activity Has
     assert.match(String(r.error && r.error.message), /Page evidence:.*browsing activity/i);
     console.log(`PASS pause page after a redirect stops the run (${r.ms} ms)`);
 
-    const shortWait = sub('n_anti2_check_w0', new Set([...ids('n_anti2_check'), 'n_anti2_branch', 'n_anti2_evidence', 'n_anti_fail']), { n_cmp_email_find: 'form' }, (m) => { m.get('n_anti2_check_wleft').config.right = 2; });
+    const shortWait = sub('n_anti2_check_w0', new Set([...ids('n_anti2_check'), 'n_anti2_branch', 'n_anti2_evidence', 'n_anti_fail', 'n_cert_anti', 'n_cert_anti_fail']), { n_cmp_email_find: 'form' }, (m) => { m.get('n_anti2_check_wleft').config.right = 2; });
     r = await run(shortWait, '/blank');
     assert.ifError(r.error);
     assert.equal(r.reached, 'form');
@@ -138,7 +138,7 @@ const TITLES = { '/blank': 'Anmelden', '/bap-frame': 'Your Browsing Activity Has
       assert.ok(r.ms < 3000, `${at}: found after ${r.ms} ms`);
       console.log(`PASS sign-in wait notices the pause page with its text in ${at.slice(5)} (${r.ms} ms)`);
     }
-    const home = sub('n_anti_tc', new Set(['n_anti_tc', 'n_anti_check', 'n_anti_reset', 'n_anti_branch', 'n_anti_evidence', 'n_anti_fail']), { n_signin_tc: 'home-ok' });
+    const home = sub('n_anti_tc', new Set(['n_anti_tc', 'n_anti_check', 'n_anti_reset', 'n_anti_branch', 'n_anti_evidence', 'n_anti_fail', 'n_cert_anti', 'n_cert_anti_fail']), { n_signin_tc: 'home-ok' });
     r = await run(home, '/bap-frame');
     assert.match(String(r.error && r.error.message), /Page evidence: Your Browsing Activity Has Been Paused/);
     console.log(`PASS home page check notices the pause page in a frame (${r.ms} ms)`);
@@ -152,7 +152,7 @@ const TITLES = { '/blank': 'Anmelden', '/bap-frame': 'Your Browsing Activity Has
     console.log(`PASS home page check survives a redirect (${r.error ? 'pause page found' : 'carried on'}, ${r.ms} ms)`);
 
     // ---- Email field tried again.
-    const email = sub('n_email_tc', new Set([...ids('n_email_'), 'n_4ztsjjj0', ...ids('n_anti2_check'), 'n_anti2_branch', 'n_anti2_evidence', 'n_anti_fail', ...ids('n_cmp_email_')]), { n_tzhd7i6s: 'typed' }, (m) => {
+    const email = sub('n_email_tc', new Set([...ids('n_email_'), 'n_4ztsjjj0', ...ids('n_anti2_check'), 'n_anti2_branch', 'n_anti2_evidence', 'n_anti_fail', 'n_cert_anti', 'n_cert_anti_fail', ...ids('n_cmp_email_')]), { n_tzhd7i6s: 'typed' }, (m) => {
       m.get('n_4ztsjjj0').config.timeoutMs = 3000;
       m.get('n_4ztsjjj0').config.cadenceMs = 0;
       m.get('n_anti2_check_wleft').config.right = 2;
@@ -170,7 +170,7 @@ const TITLES = { '/blank': 'Anmelden', '/bap-frame': 'Your Browsing Activity Has
     console.log(`PASS email field that never shows stops the run (${r.ms} ms)`);
 
     // ---- Postal code.
-    const zip = sub('n_zip_check', new Set(['n_zip_check', 'n_zip_open', 'n_zip_skip_log', 'n_tgnrdtny']), { n_v4hxs2nq: 'terms' }, (m) => { m.get('n_tgnrdtny').config.cadenceMs = 0; });
+    const zip = sub('n_zip_check', new Set(['n_zip_check', 'n_zip_open', 'n_zip_skip_log', 'n_zip_raw', 'n_zip_cc', 'n_zip_fix', 'n_zip_set', 'n_zip_padded', 'n_zip_pad_log', 'n_tgnrdtny']), { n_v4hxs2nq: 'terms' }, (m) => { m.get('n_tgnrdtny').config.cadenceMs = 0; });
     for (const [name, html, typed] of [
       ['open', '<input id="postalCode-input">', true],
       ['switched off (France on .de)', '<input id="postalCode-input" disabled>', false],

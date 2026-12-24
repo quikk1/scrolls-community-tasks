@@ -11,6 +11,8 @@ for (const kind of new Set(original.nodes.map(node => node.kind))) {
   registerNode({ kind, execute: async ({ task, config }) => {
     scenario.events.push(kind);
     if (kind === 'tryCatch') return { tryCatch: true };
+    // 0.4.10: no "session interrupted" message on these fixtures.
+    if (kind === 'branch' && /eiState/.test(String(config.left))) return { next: 'false' };
     if (kind === 'click') {
       scenario.clicks++;
       if (scenario.clicks === 1 && scenario.mode === 'cancel') {

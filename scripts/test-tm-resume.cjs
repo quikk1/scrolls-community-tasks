@@ -116,7 +116,7 @@ const run = async (graph, task) => {
 
   // ---- Signing in to the resumed account.
   {
-    const signin = sub('n_rs_resuming', new Set([...ids('n_rs_'), ...ids('n_fin_gone_'), 'n_fin_inbox', 'n_bap_fail']), {
+    const signin = sub('n_rs_resuming', new Set([...ids('n_rs_'), ...ids('n_fin_gone_'), 'n_fin_inbox', 'n_bap_fail', 'n_cert_bap', 'n_cert_bap_fail']), {
       n_ar_check: 'signup', n_ve_tc: 'email', n_1m6xjm70: 'phone', n_sms_init: 'tel', n_fin_tc: 'next-account',
     });
     const resume = async (after, opts = {}) => {

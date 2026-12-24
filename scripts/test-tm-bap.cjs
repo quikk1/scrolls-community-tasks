@@ -24,7 +24,7 @@ const sub = (screen, branch, next) => {
   const graph = structuredClone(original);
   // 0.4.6: each wait is a loop of short checks (screen_w*).
   const loop = original.nodes.map(n => n.id).filter(id => id.startsWith(`${screen}_w`));
-  const keep = new Set([screen, ...loop, branch, 'n_bap_fail', 'n_bap_keep', 'n_bap_keep_log', 'n_anti2_evidence', 'n_anti_fail']);
+  const keep = new Set([screen, ...loop, branch, 'n_bap_fail', 'n_bap_keep', 'n_bap_keep_log', 'n_anti2_evidence', 'n_anti_fail', 'n_cert_anti', 'n_cert_anti_fail', 'n_cert_bap', 'n_cert_bap_fail']);
   graph.start = loop.length ? `${screen}_w0` : screen;
   graph.nodes = graph.nodes.filter(n => keep.has(n.id));
   graph.nodes.push({ id: 'passed', kind: 'noop', config: {}, position: { x: 0, y: 0 } });

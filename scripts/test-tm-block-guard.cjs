@@ -26,7 +26,7 @@ const original = JSON.parse(fs.readFileSync(path.join(__dirname, '../tasks/tm.ar
       // 0.4.7: the home page check is a script inside n_anti_tc (redirect-safe).
       const wrap = original.nodes.some(n => n.id === `n_${prefix}_tc`) ? [`n_${prefix}_tc`, `n_${prefix}_reset`] : [];
       graph.start = loop.length ? `${check}_w0` : wrap.length ? wrap[0] : check;
-      const ids = new Set([check, ...loop, ...wrap, `n_${prefix}_branch`, `n_${prefix}_evidence`, 'n_anti_fail']);
+      const ids = new Set([check, ...loop, ...wrap, `n_${prefix}_branch`, `n_${prefix}_evidence`, 'n_anti_fail', 'n_cert_anti', 'n_cert_anti_fail']);
       graph.nodes = graph.nodes.filter(node => ids.has(node.id));
       graph.nodes.push({ id: 'passed', kind: 'noop', config: {}, position: { x: 0, y: 0 } });
       graph.edges = graph.edges.filter(edge => ids.has(edge.from)).map(edge => edge.fromPort === 'false' && !ids.has(edge.to) ? { ...edge, to: 'passed' } : edge);

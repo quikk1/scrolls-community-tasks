@@ -1,6 +1,6 @@
 {
   "format": "arcana-task/v1",
-  "exportedAt": "2026-12-24T04:20:26.870Z",
+  "exportedAt": "2026-12-24T17:03:52.051Z",
   "graph": {
     "schemaVersion": 1,
     "metadata": {
@@ -22,7 +22,7 @@
       "imap",
       "sms"
     ],
-    "version": "0.4.9",
+    "version": "0.4.10",
     "variables": [],
     "runSchema": {
       "schemaVersion": 1,
@@ -278,7 +278,7 @@
         },
         "config": {
           "into": "pausedBot",
-          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst pageText = () => {\n  const parts = [document.body ? document.body.innerText : \"\"];\n  for (const f of document.querySelectorAll(\"iframe, frame\")) {\n    try { const d = f.contentDocument; if (d) parts.push(d.body ? d.body.innerText : \"\", d.title || \"\"); } catch (e) {}\n  }\n  parts.push(document.title || \"\");\n  if (!BLOCK.test(parts.join(\"\\n\"))) {\n    const all = document.querySelectorAll(\"*\");\n    for (let i = 0; i < all.length && i < 4000; i++) { const r = all[i].shadowRoot; if (r) parts.push(r.textContent || \"\"); }\n  }\n  return parts.join(\"\\n\");\n};\nconst deadline = Date.now() + 3500;\nfor (;;) {\n  const text = pageText();\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return lines.slice(at, at + 3).join(\" | \").slice(0, 300) || \"blocked\";\n  }\n  if (Date.now() >= deadline) return \"\";\n  await new Promise((r) => setTimeout(r, 300));\n}",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d|Your connection is not private|Privacy error|NET::ERR_CERT|Ihre Verbindung ist nicht privat|Datenschutzfehler|Votre connexion n'est pas priv\\u00e9e|La conexi\\u00f3n no es privada/i;\nconst pageText = () => {\n  const parts = [document.body ? document.body.innerText : \"\"];\n  for (const f of document.querySelectorAll(\"iframe, frame\")) {\n    try { const d = f.contentDocument; if (d) parts.push(d.body ? d.body.innerText : \"\", d.title || \"\"); } catch (e) {}\n  }\n  parts.push(document.title || \"\");\n  if (!BLOCK.test(parts.join(\"\\n\"))) {\n    const all = document.querySelectorAll(\"*\");\n    for (let i = 0; i < all.length && i < 4000; i++) { const r = all[i].shadowRoot; if (r) parts.push(r.textContent || \"\"); }\n  }\n  return parts.join(\"\\n\");\n};\nconst deadline = Date.now() + 3500;\nfor (;;) {\n  const text = pageText();\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return lines.slice(at, at + 3).join(\" | \").slice(0, 300) || \"blocked\";\n  }\n  if (Date.now() >= deadline) return \"\";\n  await new Promise((r) => setTimeout(r, 300));\n}",
           "statusText": "Checking for a Ticketmaster block page"
         }
       },
@@ -327,7 +327,7 @@
         },
         "config": {
           "into": "tmScreen",
-          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst pageText = () => {\n  const parts = [document.body ? document.body.innerText : \"\"];\n  for (const f of document.querySelectorAll(\"iframe, frame\")) {\n    try { const d = f.contentDocument; if (d) parts.push(d.body ? d.body.innerText : \"\", d.title || \"\"); } catch (e) {}\n  }\n  parts.push(document.title || \"\");\n  if (!BLOCK.test(parts.join(\"\\n\"))) {\n    const all = document.querySelectorAll(\"*\");\n    for (let i = 0; i < all.length && i < 4000; i++) { const r = all[i].shadowRoot; if (r) parts.push(r.textContent || \"\"); }\n  }\n  return parts.join(\"\\n\");\n};\nconst step = \"on the sign-in page\";\nconst targets = {\"email\":\"input#email-input\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  const text = pageText();\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step, title: String(document.title || \"\").slice(0, 120), url: String(location.href).slice(0, 160) };",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d|Your connection is not private|Privacy error|NET::ERR_CERT|Ihre Verbindung ist nicht privat|Datenschutzfehler|Votre connexion n'est pas priv\\u00e9e|La conexi\\u00f3n no es privada/i;\nconst pageText = () => {\n  const parts = [document.body ? document.body.innerText : \"\"];\n  for (const f of document.querySelectorAll(\"iframe, frame\")) {\n    try { const d = f.contentDocument; if (d) parts.push(d.body ? d.body.innerText : \"\", d.title || \"\"); } catch (e) {}\n  }\n  parts.push(document.title || \"\");\n  if (!BLOCK.test(parts.join(\"\\n\"))) {\n    const all = document.querySelectorAll(\"*\");\n    for (let i = 0; i < all.length && i < 4000; i++) { const r = all[i].shadowRoot; if (r) parts.push(r.textContent || \"\"); }\n  }\n  return parts.join(\"\\n\");\n};\nconst step = \"on the sign-in page\";\nconst targets = {\"email\":\"input#email-input\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  const text = pageText();\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step, title: String(document.title || \"\").slice(0, 120), url: String(location.href).slice(0, 160) };",
           "statusText": "Waiting for the sign-in form (or a Ticketmaster block page)"
         }
       },
@@ -429,7 +429,7 @@
         "config": {
           "timeoutMs": 30000,
           "selector": "input#postalCode-input",
-          "value": "{{addresses.0.postalCode}}",
+          "value": "{{tmZip}}",
           "cadenceMs": 90,
           "statusText": "Signup form: entering the postal code"
         }
@@ -1341,7 +1341,7 @@
         },
         "config": {
           "into": "blockMessage",
-          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst pageText = () => {\n  const parts = [document.body ? document.body.innerText : \"\"];\n  for (const f of document.querySelectorAll(\"iframe, frame\")) {\n    try { const d = f.contentDocument; if (d) parts.push(d.body ? d.body.innerText : \"\", d.title || \"\"); } catch (e) {}\n  }\n  parts.push(document.title || \"\");\n  if (!BLOCK.test(parts.join(\"\\n\"))) {\n    const all = document.querySelectorAll(\"*\");\n    for (let i = 0; i < all.length && i < 4000; i++) { const r = all[i].shadowRoot; if (r) parts.push(r.textContent || \"\"); }\n  }\n  return parts.join(\"\\n\");\n};\nconst deadline = Date.now() + 3000;\nfor (;;) {\n  const text = pageText();\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return lines.slice(at, at + 3).join(\" | \").slice(0, 300) || \"blocked\";\n  }\n  if (Date.now() >= deadline) return \"\";\n  await new Promise((r) => setTimeout(r, 300));\n}",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d|Your connection is not private|Privacy error|NET::ERR_CERT|Ihre Verbindung ist nicht privat|Datenschutzfehler|Votre connexion n'est pas priv\\u00e9e|La conexi\\u00f3n no es privada/i;\nconst pageText = () => {\n  const parts = [document.body ? document.body.innerText : \"\"];\n  for (const f of document.querySelectorAll(\"iframe, frame\")) {\n    try { const d = f.contentDocument; if (d) parts.push(d.body ? d.body.innerText : \"\", d.title || \"\"); } catch (e) {}\n  }\n  parts.push(document.title || \"\");\n  if (!BLOCK.test(parts.join(\"\\n\"))) {\n    const all = document.querySelectorAll(\"*\");\n    for (let i = 0; i < all.length && i < 4000; i++) { const r = all[i].shadowRoot; if (r) parts.push(r.textContent || \"\"); }\n  }\n  return parts.join(\"\\n\");\n};\nconst deadline = Date.now() + 3000;\nfor (;;) {\n  const text = pageText();\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return lines.slice(at, at + 3).join(\" | \").slice(0, 300) || \"blocked\";\n  }\n  if (Date.now() >= deadline) return \"\";\n  await new Promise((r) => setTimeout(r, 300));\n}",
           "statusText": "Checking for a Ticketmaster block page"
         }
       },
@@ -2648,7 +2648,7 @@
         },
         "config": {
           "into": "tmScreen",
-          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst pageText = () => {\n  const parts = [document.body ? document.body.innerText : \"\"];\n  for (const f of document.querySelectorAll(\"iframe, frame\")) {\n    try { const d = f.contentDocument; if (d) parts.push(d.body ? d.body.innerText : \"\", d.title || \"\"); } catch (e) {}\n  }\n  parts.push(document.title || \"\");\n  if (!BLOCK.test(parts.join(\"\\n\"))) {\n    const all = document.querySelectorAll(\"*\");\n    for (let i = 0; i < all.length && i < 4000; i++) { const r = all[i].shadowRoot; if (r) parts.push(r.textContent || \"\"); }\n  }\n  return parts.join(\"\\n\");\n};\nconst step = \"after the email address was entered\";\nconst targets = {\"signup\":\"input#firstName-input\",\"password\":\"input#password-input, input[type=\\\"password\\\"]\",\"error\":\"div[data-bdd=\\\"error-banner\\\"]\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  const text = pageText();\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step, title: String(document.title || \"\").slice(0, 120), url: String(location.href).slice(0, 160) };",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d|Your connection is not private|Privacy error|NET::ERR_CERT|Ihre Verbindung ist nicht privat|Datenschutzfehler|Votre connexion n'est pas priv\\u00e9e|La conexi\\u00f3n no es privada/i;\nconst pageText = () => {\n  const parts = [document.body ? document.body.innerText : \"\"];\n  for (const f of document.querySelectorAll(\"iframe, frame\")) {\n    try { const d = f.contentDocument; if (d) parts.push(d.body ? d.body.innerText : \"\", d.title || \"\"); } catch (e) {}\n  }\n  parts.push(document.title || \"\");\n  if (!BLOCK.test(parts.join(\"\\n\"))) {\n    const all = document.querySelectorAll(\"*\");\n    for (let i = 0; i < all.length && i < 4000; i++) { const r = all[i].shadowRoot; if (r) parts.push(r.textContent || \"\"); }\n  }\n  return parts.join(\"\\n\");\n};\nconst step = \"after the email address was entered\";\nconst targets = {\"signup\":\"input#firstName-input\",\"password\":\"input#password-input, input[type=\\\"password\\\"]\",\"error\":\"div[data-bdd=\\\"error-banner\\\"]\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  const text = pageText();\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step, title: String(document.title || \"\").slice(0, 120), url: String(location.href).slice(0, 160) };",
           "statusText": "Waiting for the next page after the email address was entered"
         }
       },
@@ -2674,7 +2674,7 @@
         },
         "config": {
           "into": "tmScreen",
-          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst pageText = () => {\n  const parts = [document.body ? document.body.innerText : \"\"];\n  for (const f of document.querySelectorAll(\"iframe, frame\")) {\n    try { const d = f.contentDocument; if (d) parts.push(d.body ? d.body.innerText : \"\", d.title || \"\"); } catch (e) {}\n  }\n  parts.push(document.title || \"\");\n  if (!BLOCK.test(parts.join(\"\\n\"))) {\n    const all = document.querySelectorAll(\"*\");\n    for (let i = 0; i < all.length && i < 4000; i++) { const r = all[i].shadowRoot; if (r) parts.push(r.textContent || \"\"); }\n  }\n  return parts.join(\"\\n\");\n};\nconst step = \"after the sign-up form was submitted\";\nconst targets = {\"verify\":\"[data-bdd=\\\"verify-email-button\\\"]\",\"code\":\"input#otp-input-input\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  const text = pageText();\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step, title: String(document.title || \"\").slice(0, 120), url: String(location.href).slice(0, 160) };",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d|Your connection is not private|Privacy error|NET::ERR_CERT|Ihre Verbindung ist nicht privat|Datenschutzfehler|Votre connexion n'est pas priv\\u00e9e|La conexi\\u00f3n no es privada/i;\nconst pageText = () => {\n  const parts = [document.body ? document.body.innerText : \"\"];\n  for (const f of document.querySelectorAll(\"iframe, frame\")) {\n    try { const d = f.contentDocument; if (d) parts.push(d.body ? d.body.innerText : \"\", d.title || \"\"); } catch (e) {}\n  }\n  parts.push(document.title || \"\");\n  if (!BLOCK.test(parts.join(\"\\n\"))) {\n    const all = document.querySelectorAll(\"*\");\n    for (let i = 0; i < all.length && i < 4000; i++) { const r = all[i].shadowRoot; if (r) parts.push(r.textContent || \"\"); }\n  }\n  return parts.join(\"\\n\");\n};\nconst step = \"after the sign-up form was submitted\";\nconst targets = {\"verify\":\"[data-bdd=\\\"verify-email-button\\\"]\",\"code\":\"input#otp-input-input\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  const text = pageText();\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step, title: String(document.title || \"\").slice(0, 120), url: String(location.href).slice(0, 160) };",
           "statusText": "Waiting for the next page after the sign-up form was submitted"
         }
       },
@@ -2700,7 +2700,7 @@
         },
         "config": {
           "into": "tmScreen",
-          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst pageText = () => {\n  const parts = [document.body ? document.body.innerText : \"\"];\n  for (const f of document.querySelectorAll(\"iframe, frame\")) {\n    try { const d = f.contentDocument; if (d) parts.push(d.body ? d.body.innerText : \"\", d.title || \"\"); } catch (e) {}\n  }\n  parts.push(document.title || \"\");\n  if (!BLOCK.test(parts.join(\"\\n\"))) {\n    const all = document.querySelectorAll(\"*\");\n    for (let i = 0; i < all.length && i < 4000; i++) { const r = all[i].shadowRoot; if (r) parts.push(r.textContent || \"\"); }\n  }\n  return parts.join(\"\\n\");\n};\nconst step = \"after the email code was submitted\";\nconst targets = {\"phone\":\"[data-bdd=\\\"verify-phone-button\\\"]\",\"tel\":\"input[type=\\\"tel\\\"]\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  const text = pageText();\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step, title: String(document.title || \"\").slice(0, 120), url: String(location.href).slice(0, 160) };",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d|Your connection is not private|Privacy error|NET::ERR_CERT|Ihre Verbindung ist nicht privat|Datenschutzfehler|Votre connexion n'est pas priv\\u00e9e|La conexi\\u00f3n no es privada/i;\nconst pageText = () => {\n  const parts = [document.body ? document.body.innerText : \"\"];\n  for (const f of document.querySelectorAll(\"iframe, frame\")) {\n    try { const d = f.contentDocument; if (d) parts.push(d.body ? d.body.innerText : \"\", d.title || \"\"); } catch (e) {}\n  }\n  parts.push(document.title || \"\");\n  if (!BLOCK.test(parts.join(\"\\n\"))) {\n    const all = document.querySelectorAll(\"*\");\n    for (let i = 0; i < all.length && i < 4000; i++) { const r = all[i].shadowRoot; if (r) parts.push(r.textContent || \"\"); }\n  }\n  return parts.join(\"\\n\");\n};\nconst step = \"after the email code was submitted\";\nconst targets = {\"phone\":\"[data-bdd=\\\"verify-phone-button\\\"]\",\"tel\":\"input[type=\\\"tel\\\"]\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  const text = pageText();\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step, title: String(document.title || \"\").slice(0, 120), url: String(location.href).slice(0, 160) };",
           "statusText": "Waiting for the next page after the email code was submitted"
         }
       },
@@ -3748,7 +3748,7 @@
         },
         "config": {
           "into": "tmScreen",
-          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d/i;\nconst pageText = () => {\n  const parts = [document.body ? document.body.innerText : \"\"];\n  for (const f of document.querySelectorAll(\"iframe, frame\")) {\n    try { const d = f.contentDocument; if (d) parts.push(d.body ? d.body.innerText : \"\", d.title || \"\"); } catch (e) {}\n  }\n  parts.push(document.title || \"\");\n  if (!BLOCK.test(parts.join(\"\\n\"))) {\n    const all = document.querySelectorAll(\"*\");\n    for (let i = 0; i < all.length && i < 4000; i++) { const r = all[i].shadowRoot; if (r) parts.push(r.textContent || \"\"); }\n  }\n  return parts.join(\"\\n\");\n};\nconst step = \"after signing in to the unverified account\";\nconst targets = {\"email\":\"[data-bdd=\\\"verify-email-button\\\"]\",\"code\":\"input#otp-input-input\",\"phone\":\"[data-bdd=\\\"verify-phone-button\\\"]\",\"tel\":\"input[type=\\\"tel\\\"]\",\"error\":\"div[data-bdd=\\\"error-banner\\\"]\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  const text = pageText();\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step, title: String(document.title || \"\").slice(0, 120), url: String(location.href).slice(0, 160) };",
+          "script": "const BLOCK = /browsing activity has been paused|Access Denied|Reference #\\s*\\d|Your connection is not private|Privacy error|NET::ERR_CERT|Ihre Verbindung ist nicht privat|Datenschutzfehler|Votre connexion n'est pas priv\\u00e9e|La conexi\\u00f3n no es privada/i;\nconst pageText = () => {\n  const parts = [document.body ? document.body.innerText : \"\"];\n  for (const f of document.querySelectorAll(\"iframe, frame\")) {\n    try { const d = f.contentDocument; if (d) parts.push(d.body ? d.body.innerText : \"\", d.title || \"\"); } catch (e) {}\n  }\n  parts.push(document.title || \"\");\n  if (!BLOCK.test(parts.join(\"\\n\"))) {\n    const all = document.querySelectorAll(\"*\");\n    for (let i = 0; i < all.length && i < 4000; i++) { const r = all[i].shadowRoot; if (r) parts.push(r.textContent || \"\"); }\n  }\n  return parts.join(\"\\n\");\n};\nconst step = \"after signing in to the unverified account\";\nconst targets = {\"email\":\"[data-bdd=\\\"verify-email-button\\\"]\",\"code\":\"input#otp-input-input\",\"phone\":\"[data-bdd=\\\"verify-phone-button\\\"]\",\"tel\":\"input[type=\\\"tel\\\"]\",\"error\":\"div[data-bdd=\\\"error-banner\\\"]\"};\nconst shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== \"hidden\";\nconst deadline = Date.now() + 4000;\nwhile (Date.now() < deadline) {\n  const text = pageText();\n  if (BLOCK.test(text)) {\n    const lines = text.split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n    const at = Math.max(0, lines.findIndex((s) => BLOCK.test(s)));\n    return { kind: \"blocked\", step, text: lines.slice(at, at + 3).join(\" | \").slice(0, 300) };\n  }\n  for (const [kind, sel] of Object.entries(targets)) {\n    if (Array.from(document.querySelectorAll(sel)).some(shown)) return { kind, step };\n  }\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { kind: \"none\", step, title: String(document.title || \"\").slice(0, 120), url: String(location.href).slice(0, 160) };",
           "statusText": "Waiting for the page after signing in"
         }
       },
@@ -5347,6 +5347,363 @@
           "level": "info",
           "message": "{{identity.email}} was set aside because Ticketmaster never created it; trying it again"
         }
+      },
+      {
+        "id": "n_zip_raw",
+        "kind": "setVar",
+        "position": {
+          "x": 591.0454078308277,
+          "y": 316.0619649192602
+        },
+        "config": {
+          "name": "tmZipRaw",
+          "value": "{{addresses.0.postalCode}}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_zip_cc",
+        "kind": "setVar",
+        "position": {
+          "x": 681.0454078308277,
+          "y": 316.0619649192602
+        },
+        "config": {
+          "name": "tmZipCountry",
+          "value": "{{profile.addresses.0.country}}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_zip_fix",
+        "kind": "nodejs.exec",
+        "position": {
+          "x": 771.0454078308277,
+          "y": 316.0619649192602
+        },
+        "config": {
+          "into": "tmZipFix",
+          "progress": false,
+          "code": "const raw = String(vars.tmZipRaw == null ? \"\" : vars.tmZipRaw).trim();\nconst cc = String(vars.tmZipCountry == null ? \"\" : vars.tmZipCountry).trim().toLowerCase().replace(/\\./g, \"\");\nif (!/^(us|usa|united states( of america)?)$/.test(cc)) return { zip: raw, padded: false };\nconst m = raw.match(/^(\\d{3,4})(-\\d{4})?$/);\nconst zip = m ? m[1].padStart(5, \"0\") + (m[2] || \"\") : raw;\nreturn { zip, padded: zip !== raw };"
+        }
+      },
+      {
+        "id": "n_zip_set",
+        "kind": "setVar",
+        "position": {
+          "x": 816.0454078308277,
+          "y": 316.0619649192602
+        },
+        "config": {
+          "name": "tmZip",
+          "value": "{{tmZipFix.zip}}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_zip_padded",
+        "kind": "branch",
+        "position": {
+          "x": 861.0454078308277,
+          "y": 316.0619649192602
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{tmZipFix.padded}}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_zip_pad_log",
+        "kind": "log",
+        "position": {
+          "x": 861.0454078308277,
+          "y": 226.06196491926022
+        },
+        "config": {
+          "level": "info",
+          "message": "Postal code '{{tmZipRaw}}' had lost its leading zero; entering {{tmZip}}"
+        }
+      },
+      {
+        "id": "n_zipv_check",
+        "kind": "evaluate",
+        "position": {
+          "x": 1066.6382505365148,
+          "y": 155.3952982525936
+        },
+        "config": {
+          "into": "zipValid",
+          "progress": false,
+          "script": "const el = document.querySelector(\"input#postalCode-input\");\nif (!el || el.disabled || el.getClientRects().length === 0) return { invalid: false };\nconst BAD = /valid (zip|postal)|zip code is|postal code is|g\\u00fcltige postleitzahl|postleitzahl.*(ung\\u00fcltig|g\\u00fcltig)|code postal (valide|invalide)|c\\u00f3digo postal v\\u00e1lido|geldige postcode|cap valido/i;\nlet box = el, text = \"\";\nfor (let i = 0; i < 4 && box.parentElement; i++) { box = box.parentElement; text = box.innerText || \"\"; if (BAD.test(text)) break; }\nconst msg = (text.split(\"\\n\").map((s) => s.trim()).find((s) => BAD.test(s)) || \"\").slice(0, 200);\nreturn { invalid: el.getAttribute(\"aria-invalid\") === \"true\" || !!msg, text: msg || \"marked invalid\", value: el.value };"
+        }
+      },
+      {
+        "id": "n_zipv_branch",
+        "kind": "branch",
+        "position": {
+          "x": 1156.6382505365148,
+          "y": 155.3952982525936
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{zipValid.invalid}}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_zipv_fail",
+        "kind": "fail",
+        "position": {
+          "x": 1156.6382505365148,
+          "y": 65.39529825259359
+        },
+        "config": {
+          "message": "Ticketmaster refused the postal code '{{zipValid.value}}' ({{zipValid.text}}); the profile's address is in '{{tmZipCountry}}'. Fix that address's postal code; stopping this run"
+        }
+      },
+      {
+        "id": "n_ei0",
+        "kind": "setVar",
+        "position": {
+          "x": -479.48086101582237,
+          "y": 705.551388134192
+        },
+        "config": {
+          "name": "eiTries",
+          "value": 0,
+          "progress": false
+        }
+      },
+      {
+        "id": "n_ei_tc",
+        "kind": "tryCatch",
+        "position": {
+          "x": -299.48086101582237,
+          "y": 705.551388134192
+        },
+        "config": {
+          "catchLog": "The verification page was changing; checking it again",
+          "catchLevel": "info",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_ei_check",
+        "kind": "evaluate",
+        "position": {
+          "x": -299.48086101582237,
+          "y": 615.551388134192
+        },
+        "config": {
+          "into": "eiState",
+          "progress": false,
+          "script": "const RE = new RegExp(\"session (was|has been) interrupted|wait \\\\d+ seconds and click|sitzung wurde unterbrochen|session a \\\\u00e9t\\\\u00e9 interrompue|sesi\\\\u00f3n (fue|se ha) interrumpid|sessie (is|werd) onderbroken|sessione \\\\u00e8 stata interrotta\", \"i\");\nconst deadline = Date.now() + 3000;\nwhile (Date.now() < deadline) {\n  const lines = (document.body ? document.body.innerText : \"\").split(\"\\n\").map((s) => s.trim()).filter(Boolean);\n  const hit = lines.find((s) => RE.test(s));\n  if (hit) return { interrupted: true, text: hit.slice(0, 200) };\n  await new Promise((r) => setTimeout(r, 300));\n}\nreturn { interrupted: false };"
+        }
+      },
+      {
+        "id": "n_ei_reset",
+        "kind": "setVar",
+        "position": {
+          "x": -299.48086101582237,
+          "y": 795.551388134192
+        },
+        "config": {
+          "name": "eiState",
+          "value": {
+            "interrupted": false
+          },
+          "progress": false
+        }
+      },
+      {
+        "id": "n_ei_branch",
+        "kind": "branch",
+        "position": {
+          "x": -119.48086101582237,
+          "y": 705.551388134192
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{eiState.interrupted}}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_ei_left",
+        "kind": "branch",
+        "position": {
+          "x": 60.51913898417763,
+          "y": 615.551388134192
+        },
+        "config": {
+          "op": "<",
+          "left": "{{eiTries}}",
+          "right": 3,
+          "progress": false
+        }
+      },
+      {
+        "id": "n_ei_fail",
+        "kind": "fail",
+        "position": {
+          "x": 240.51913898417763,
+          "y": 525.551388134192
+        },
+        "config": {
+          "message": "Ticketmaster kept interrupting the email code step for {{tmEmail}} (\"{{eiState.text}}\") after 3 new codes; stopping this run"
+        }
+      },
+      {
+        "id": "n_ei_inc",
+        "kind": "math.incVar",
+        "position": {
+          "x": 240.51913898417763,
+          "y": 615.551388134192
+        },
+        "config": {
+          "name": "eiTries",
+          "current": "{{eiTries}}",
+          "by": 1,
+          "progress": false
+        }
+      },
+      {
+        "id": "n_ei_log",
+        "kind": "log",
+        "position": {
+          "x": 420.51913898417763,
+          "y": 615.551388134192
+        },
+        "config": {
+          "level": "warn",
+          "message": "Ticketmaster: \"{{eiState.text}}\"; waiting 65 s, then requesting a new code"
+        }
+      },
+      {
+        "id": "n_ei_wait",
+        "kind": "dwell",
+        "position": {
+          "x": 600.5191389841776,
+          "y": 615.551388134192
+        },
+        "config": {
+          "ms": 65000,
+          "statusText": "Waiting 65 s before requesting a new email code"
+        }
+      },
+      {
+        "id": "n_ei_find",
+        "kind": "evaluate",
+        "position": {
+          "x": 780.5191389841776,
+          "y": 615.551388134192
+        },
+        "config": {
+          "into": "eiLink",
+          "progress": false,
+          "script": "const RE = new RegExp(\"request a new code|neuen code anfordern|demander un nouveau code|solicitar un (nuevo )?c\\\\u00f3digo|nieuwe code aanvragen|richiedi un nuovo codice\", \"i\");\nconst shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 2 && r.height > 2 && s.visibility !== \"hidden\" && s.display !== \"none\"; };\nconst els = Array.from(document.querySelectorAll(\"a, button, [role=button], span\")).filter((el) => RE.test((el.innerText || \"\").trim()) && shown(el));\nels.sort((a, b) => (a.innerText || \"\").length - (b.innerText || \"\").length);\nconst el = els[0];\nif (!el) return { found: false };\nel.scrollIntoView({ block: \"center\" });\nconst r = el.getBoundingClientRect();\nreturn { found: true, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), label: (el.innerText || \"\").trim().slice(0, 60) };"
+        }
+      },
+      {
+        "id": "n_ei_found",
+        "kind": "branch",
+        "position": {
+          "x": 960.5191389841776,
+          "y": 615.551388134192
+        },
+        "config": {
+          "op": "truthy",
+          "left": "{{eiLink.found}}",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_ei_click",
+        "kind": "mouse.click",
+        "position": {
+          "x": 1140.5191389841775,
+          "y": 615.551388134192
+        },
+        "config": {
+          "x": "{{eiLink.x}}",
+          "y": "{{eiLink.y}}",
+          "statusText": "Requesting a new email code"
+        }
+      },
+      {
+        "id": "n_ei_settle",
+        "kind": "dwell",
+        "position": {
+          "x": 1320.5191389841775,
+          "y": 615.551388134192
+        },
+        "config": {
+          "ms": 2500,
+          "progress": false
+        }
+      },
+      {
+        "id": "n_ei_nolink",
+        "kind": "log",
+        "position": {
+          "x": 1140.5191389841775,
+          "y": 705.551388134192
+        },
+        "config": {
+          "level": "warn",
+          "message": "No 'Request a new code' link found; waiting for the email code anyway"
+        }
+      },
+      {
+        "id": "n_cert_anti",
+        "kind": "branch",
+        "position": {
+          "x": 450,
+          "y": 240
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{blockMessage}}",
+          "right": "connection is not private|Privacy error|ERR_CERT|nicht privat|Datenschutzfehler|n'est pas priv|no es privada",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_cert_anti_fail",
+        "kind": "fail",
+        "position": {
+          "x": 630,
+          "y": 330
+        },
+        "config": {
+          "message": "The proxy served a bad security certificate for Ticketmaster (Chrome showed \"Your connection is not private\"); this proxy line cannot be used. Check or replace the proxy; stopping this run. Page: {{blockMessage}}"
+        }
+      },
+      {
+        "id": "n_cert_bap",
+        "kind": "branch",
+        "position": {
+          "x": 806.5191389841776,
+          "y": 1082.5513881341922
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{tmScreen.text}}",
+          "right": "connection is not private|Privacy error|ERR_CERT|nicht privat|Datenschutzfehler|n'est pas priv|no es privada",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_cert_bap_fail",
+        "kind": "fail",
+        "position": {
+          "x": 986.5191389841776,
+          "y": 1172.5513881341922
+        },
+        "config": {
+          "message": "The proxy served a bad security certificate for Ticketmaster (Chrome showed \"Your connection is not private\" {{tmScreen.step}}); this proxy line cannot be used. Check or replace the proxy; stopping this run. Page: {{tmScreen.text}}"
+        }
       }
     ],
     "edges": [
@@ -5366,7 +5723,7 @@
         "id": "e_anti_evidence_fail",
         "from": "n_anti_evidence",
         "fromPort": "next",
-        "to": "n_anti_fail"
+        "to": "n_cert_anti"
       },
       {
         "id": "e_anti_ok",
@@ -5402,7 +5759,7 @@
         "id": "e_anti3_paused",
         "from": "n_anti3_branch",
         "fromPort": "true",
-        "to": "n_anti_fail"
+        "to": "n_cert_anti"
       },
       {
         "id": "e_anti3_nosignin",
@@ -5426,7 +5783,7 @@
         "id": "e_anti2_evidence_fail",
         "from": "n_anti2_evidence",
         "fromPort": "next",
-        "to": "n_anti_fail"
+        "to": "n_cert_anti"
       },
       {
         "id": "e_anti2_ok",
@@ -5504,7 +5861,7 @@
         "id": "e_5hf4yscv",
         "from": "n_ve_tc",
         "fromPort": "exit",
-        "to": "n_hsne8h0q"
+        "to": "n_ei0"
       },
       {
         "id": "e_yfq32n6w",
@@ -5966,7 +6323,7 @@
         "id": "e_n_terms_already_true",
         "from": "n_terms_already",
         "fromPort": "true",
-        "to": "n_cmp_signup_find"
+        "to": "n_zipv_check"
       },
       {
         "id": "e_n_terms_already_false",
@@ -5990,7 +6347,7 @@
         "id": "e_n_terms_ok_true",
         "from": "n_terms_ok",
         "fromPort": "true",
-        "to": "n_cmp_signup_find"
+        "to": "n_zipv_check"
       },
       {
         "id": "e_n_terms_ok_false",
@@ -6014,7 +6371,7 @@
         "id": "e_n_terms_forced_true",
         "from": "n_terms_forced",
         "fromPort": "true",
-        "to": "n_cmp_signup_find"
+        "to": "n_zipv_check"
       },
       {
         "id": "e_n_terms_forced_false",
@@ -6440,7 +6797,7 @@
         "id": "e_n_bap_keep_log_next",
         "from": "n_bap_keep_log",
         "fromPort": "next",
-        "to": "n_bap_fail"
+        "to": "n_cert_bap"
       },
       {
         "id": "e_n_tzhd7i6s_next",
@@ -6452,7 +6809,7 @@
         "id": "e_n_bap_email_blocked_true",
         "from": "n_bap_email_blocked",
         "fromPort": "true",
-        "to": "n_bap_fail"
+        "to": "n_cert_bap"
       },
       {
         "id": "e_n_c0qokk55_next",
@@ -7118,7 +7475,7 @@
         "id": "e_n_rs_blocked_true",
         "from": "n_rs_blocked",
         "fromPort": "true",
-        "to": "n_bap_fail"
+        "to": "n_cert_bap"
       },
       {
         "id": "e_n_rs_blocked_false",
@@ -7640,7 +7997,7 @@
         "id": "e_n_zip_open_true",
         "from": "n_zip_open",
         "fromPort": "true",
-        "to": "n_tgnrdtny"
+        "to": "n_zip_raw"
       },
       {
         "id": "e_n_zip_open_false",
@@ -8151,13 +8508,205 @@
         "from": "n_nc_log",
         "fromPort": "next",
         "to": "n_rs_haspw"
+      },
+      {
+        "id": "e_n_zip_raw_next",
+        "from": "n_zip_raw",
+        "fromPort": "next",
+        "to": "n_zip_cc"
+      },
+      {
+        "id": "e_n_zip_cc_next",
+        "from": "n_zip_cc",
+        "fromPort": "next",
+        "to": "n_zip_fix"
+      },
+      {
+        "id": "e_n_zip_fix_next",
+        "from": "n_zip_fix",
+        "fromPort": "next",
+        "to": "n_zip_set"
+      },
+      {
+        "id": "e_n_zip_set_next",
+        "from": "n_zip_set",
+        "fromPort": "next",
+        "to": "n_zip_padded"
+      },
+      {
+        "id": "e_n_zip_padded_false",
+        "from": "n_zip_padded",
+        "fromPort": "false",
+        "to": "n_tgnrdtny"
+      },
+      {
+        "id": "e_n_zip_padded_true",
+        "from": "n_zip_padded",
+        "fromPort": "true",
+        "to": "n_zip_pad_log"
+      },
+      {
+        "id": "e_n_zip_pad_log_next",
+        "from": "n_zip_pad_log",
+        "fromPort": "next",
+        "to": "n_tgnrdtny"
+      },
+      {
+        "id": "e_n_zipv_check_next",
+        "from": "n_zipv_check",
+        "fromPort": "next",
+        "to": "n_zipv_branch"
+      },
+      {
+        "id": "e_n_zipv_branch_true",
+        "from": "n_zipv_branch",
+        "fromPort": "true",
+        "to": "n_zipv_fail"
+      },
+      {
+        "id": "e_n_zipv_branch_false",
+        "from": "n_zipv_branch",
+        "fromPort": "false",
+        "to": "n_cmp_signup_find"
+      },
+      {
+        "id": "e_n_ei0_next",
+        "from": "n_ei0",
+        "fromPort": "next",
+        "to": "n_ei_tc"
+      },
+      {
+        "id": "e_n_ei_tc_loop",
+        "from": "n_ei_tc",
+        "fromPort": "loop",
+        "to": "n_ei_check"
+      },
+      {
+        "id": "e_n_ei_check_next",
+        "from": "n_ei_check",
+        "fromPort": "next",
+        "to": "n_ei_tc"
+      },
+      {
+        "id": "e_n_ei_tc_catch",
+        "from": "n_ei_tc",
+        "fromPort": "catch",
+        "to": "n_ei_reset"
+      },
+      {
+        "id": "e_n_ei_tc_exit",
+        "from": "n_ei_tc",
+        "fromPort": "exit",
+        "to": "n_ei_branch"
+      },
+      {
+        "id": "e_n_ei_branch_false",
+        "from": "n_ei_branch",
+        "fromPort": "false",
+        "to": "n_hsne8h0q"
+      },
+      {
+        "id": "e_n_ei_branch_true",
+        "from": "n_ei_branch",
+        "fromPort": "true",
+        "to": "n_ei_left"
+      },
+      {
+        "id": "e_n_ei_left_false",
+        "from": "n_ei_left",
+        "fromPort": "false",
+        "to": "n_ei_fail"
+      },
+      {
+        "id": "e_n_ei_left_true",
+        "from": "n_ei_left",
+        "fromPort": "true",
+        "to": "n_ei_inc"
+      },
+      {
+        "id": "e_n_ei_inc_next",
+        "from": "n_ei_inc",
+        "fromPort": "next",
+        "to": "n_ei_log"
+      },
+      {
+        "id": "e_n_ei_log_next",
+        "from": "n_ei_log",
+        "fromPort": "next",
+        "to": "n_ei_wait"
+      },
+      {
+        "id": "e_n_ei_wait_next",
+        "from": "n_ei_wait",
+        "fromPort": "next",
+        "to": "n_ei_find"
+      },
+      {
+        "id": "e_n_ei_find_next",
+        "from": "n_ei_find",
+        "fromPort": "next",
+        "to": "n_ei_found"
+      },
+      {
+        "id": "e_n_ei_found_true",
+        "from": "n_ei_found",
+        "fromPort": "true",
+        "to": "n_ei_click"
+      },
+      {
+        "id": "e_n_ei_click_next",
+        "from": "n_ei_click",
+        "fromPort": "next",
+        "to": "n_ei_settle"
+      },
+      {
+        "id": "e_n_ei_settle_next",
+        "from": "n_ei_settle",
+        "fromPort": "next",
+        "to": "n_ei_tc"
+      },
+      {
+        "id": "e_n_ei_found_false",
+        "from": "n_ei_found",
+        "fromPort": "false",
+        "to": "n_ei_nolink"
+      },
+      {
+        "id": "e_n_ei_nolink_next",
+        "from": "n_ei_nolink",
+        "fromPort": "next",
+        "to": "n_hsne8h0q"
+      },
+      {
+        "id": "e_n_cert_anti_true",
+        "from": "n_cert_anti",
+        "fromPort": "true",
+        "to": "n_cert_anti_fail"
+      },
+      {
+        "id": "e_n_cert_anti_false",
+        "from": "n_cert_anti",
+        "fromPort": "false",
+        "to": "n_anti_fail"
+      },
+      {
+        "id": "e_n_cert_bap_true",
+        "from": "n_cert_bap",
+        "fromPort": "true",
+        "to": "n_cert_bap_fail"
+      },
+      {
+        "id": "e_n_cert_bap_false",
+        "from": "n_cert_bap",
+        "fromPort": "false",
+        "to": "n_bap_fail"
       }
     ],
     "start": "n_1",
     "author": {
       "name": "Sete_",
       "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
-      "signature": "7KShlW24fi8Js4pNG1w7HS+GhYXOgxTlsjNaZ8vR2Omn8deNpikajGbbdtMbVbBlJmGhap0klMHxb2MJlbgiBA=="
+      "signature": "ceFImPAglaBiV/ANEBNoWDY2o+X/rZghMuCIs6b7hTfflkm5/GSTgtCXy4puQzGxE6j0ocLnfDbj+M7bt+Q3BA=="
     }
   }
 }
