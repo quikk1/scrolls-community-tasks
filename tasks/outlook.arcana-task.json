@@ -1,9 +1,9 @@
 {
   "format": "arcana-task/v1",
-  "exportedAt": "2026-12-27T03:03:18.000Z",
+  "exportedAt": "2026-12-27T04:05:26.000Z",
   "graph": {
     "schemaVersion": 1,
-    "version": "2.9.27",
+    "version": "2.9.29",
     "metadata": {
       "id": "outlook",
       "name": "Outlook Account Generator",
@@ -32,20 +32,6 @@
           "hint": "How many times the press-and-hold check is tried before the account is given up. Microsoft's check often refuses the first holds and says to keep going."
         },
         {
-          "id": "holdByHand",
-          "label": "Hold by hand (diagnosis)",
-          "type": "boolean",
-          "defaultValue": false,
-          "hint": "For finding out why holds are refused. The run stops at the press-and-hold and waits up to 90 seconds for you to hold the button yourself in the browser window. If your own hold is refused too, Microsoft is turning down the device or the proxy, not the way the button was pressed. Use one thread."
-        },
-        {
-          "id": "holdPuzzleRequest",
-          "label": "Keep the puzzle's data for the solver",
-          "type": "boolean",
-          "defaultValue": true,
-          "hint": "Microsoft's puzzle frame starts its own Arkose session with the same one-time data the solver needs. On, that request is stopped before it leaves the browser, so the solver gets the data unused; the puzzle in the window stays on its loading screen until the token comes back. If no token comes, the request is let through and the puzzle loads as usual. Turn off to go back to the earlier behaviour."
-        },
-        {
           "id": "recoveryCatchall",
           "label": "Add a recovery email from your catch-all",
           "type": "boolean",
@@ -67,13 +53,6 @@
           "defaultValue": "",
           "placeholder": "recovery@your-catchall.com",
           "hint": "Only used when the catch-all option above is off: typed on the backup-email page, with no code read. Leave empty to skip that page."
-        },
-        {
-          "id": "warmupInbox",
-          "label": "Open inbox after generation",
-          "type": "boolean",
-          "defaultValue": true,
-          "hint": "Open the mailbox once after the account is created to warm the session."
         }
       ]
     },
@@ -139,6 +118,30 @@
       },
       {
         "name": "imapNote",
+        "initial": ""
+      },
+      {
+        "name": "imPk",
+        "initial": ""
+      },
+      {
+        "name": "imapVerifier",
+        "initial": ""
+      },
+      {
+        "name": "imapAuthUrl",
+        "initial": ""
+      },
+      {
+        "name": "imWalk",
+        "initial": ""
+      },
+      {
+        "name": "imWalkRounds",
+        "initial": ""
+      },
+      {
+        "name": "imOtpCode",
         "initial": ""
       }
     ],
@@ -1267,7 +1270,7 @@
         },
         "config": {
           "op": "ieq",
-          "left": "{{inputs.warmupInbox}}",
+          "left": "true",
           "right": "true"
         }
       },
@@ -1335,7 +1338,7 @@
           "attempts": "{{inputs.holdTries}}",
           "timeoutMs": 20000,
           "verifyMs": 15000,
-          "manual": "{{inputs.holdByHand}}"
+          "manual": "false"
         }
       },
       {
@@ -1610,7 +1613,7 @@
           "name": "arkoseRequest",
           "urlContains": "/fc/gt2/public_key/",
           "capture": "body",
-          "hold": "{{inputs.holdPuzzleRequest}}",
+          "hold": "true",
           "holdAfterUrl": "/api/v1.0/risk/verify",
           "holdAfterBodyRegex": "\"challengeType\"\\s*:\\s*\"[Aa]rkose\""
         }
@@ -2070,7 +2073,7 @@
         },
         "config": {
           "op": "ieq",
-          "left": "{{inputs.skipHold}}",
+          "left": "false",
           "right": "true"
         }
       },
@@ -2888,54 +2891,6 @@
         }
       },
       {
-        "id": "n_imap_tc",
-        "kind": "tryCatch",
-        "position": {
-          "x": 1800,
-          "y": 1800
-        },
-        "config": {
-          "catchLog": "IMAP is NOT on for this mailbox: {{LAST_ERROR}}",
-          "catchLevel": "warn"
-        }
-      },
-      {
-        "id": "n_imap_on_br",
-        "kind": "branch",
-        "position": {
-          "x": 2100,
-          "y": 1880
-        },
-        "config": {
-          "op": "==",
-          "left": "{{imapStep.state}}",
-          "right": "on"
-        }
-      },
-      {
-        "id": "n_imap_on_log",
-        "kind": "log",
-        "position": {
-          "x": 2200,
-          "y": 1880
-        },
-        "config": {
-          "level": "info",
-          "message": "IMAP is on for this mailbox ({{imapStep.detail}}; checked by reading the setting back)"
-        }
-      },
-      {
-        "id": "n_imap_missing",
-        "kind": "fail",
-        "position": {
-          "x": 2200,
-          "y": 1960
-        },
-        "config": {
-          "message": "{{imapStep.detail}}"
-        }
-      },
-      {
         "id": "n_sess_check",
         "kind": "branch",
         "position": {
@@ -2944,7 +2899,7 @@
         },
         "config": {
           "op": "ieq",
-          "left": "{{inputs.saveSession}}",
+          "left": "true",
           "right": "false"
         }
       },
@@ -3032,24 +2987,166 @@
         "config": {}
       },
       {
-        "id": "n_imap_req",
+        "id": "n_im_tc",
+        "kind": "tryCatch",
+        "position": {
+          "x": 3640,
+          "y": 2470
+        },
+        "config": {
+          "catchLog": "IMAP is NOT on for this mailbox: {{LAST_ERROR}}",
+          "catchLevel": "warn"
+        }
+      },
+      {
+        "id": "n_im_catch",
+        "kind": "setVar",
+        "position": {
+          "x": 3400,
+          "y": 2540
+        },
+        "config": {
+          "name": "imapNote",
+          "value": " (IMAP not on: {{LAST_ERROR}})"
+        }
+      },
+      {
+        "id": "n_im_pkce",
         "kind": "evaluate",
         "position": {
-          "x": 2000,
-          "y": 1800
+          "x": 3640,
+          "y": 2610
+        },
+        "config": {
+          "into": "imPk",
+          "script": "// Build the PKCE pair and the prompt=login authorize URL for the OWA web\n// client, the way Mailman mints the app-asserted token Outlook's service.svc\n// accepts (the silent page token is refused with 412).\nfunction b64u(buf){var b=String.fromCharCode.apply(null,new Uint8Array(buf));return btoa(b).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');}\nvar raw=new Uint8Array(32);crypto.getRandomValues(raw);\nvar verifier=b64u(raw.buffer);\nvar chBuf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));\nvar challenge=b64u(chBuf);\nvar p=new URLSearchParams({client_id:'9199bf20-a13f-4107-85dc-02114787ef48',response_type:'code',redirect_uri:'https://outlook.live.com/mail/',response_mode:'query',scope:'https://outlook.office.com/.default openid profile offline_access',prompt:'login',code_challenge:challenge,code_challenge_method:'S256',client_info:'1',login_hint:'{{fullEmail}}',claims:'{\"access_token\":{\"xms_cc\":{\"values\":[\"CP1\"]}}}'});\nreturn {verifier:verifier,url:'https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?'+p.toString()};",
+          "statusText": "Signing in again to switch IMAP on",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_im_setver",
+        "kind": "setVar",
+        "position": {
+          "x": 3400,
+          "y": 2680
+        },
+        "config": {
+          "name": "imapVerifier",
+          "value": "{{imPk.verifier}}"
+        }
+      },
+      {
+        "id": "n_im_seturl",
+        "kind": "setVar",
+        "position": {
+          "x": 3640,
+          "y": 2750
+        },
+        "config": {
+          "name": "imapAuthUrl",
+          "value": "{{imPk.url}}"
+        }
+      },
+      {
+        "id": "n_im_goto",
+        "kind": "goto",
+        "position": {
+          "x": 3400,
+          "y": 2820
+        },
+        "config": {
+          "url": "{{imapAuthUrl}}",
+          "waitUntil": "domcontentloaded",
+          "timeoutMs": 60000,
+          "statusText": "Re-authenticating for the mailbox token"
+        }
+      },
+      {
+        "id": "n_im_wreset",
+        "kind": "setVar",
+        "position": {
+          "x": 3640,
+          "y": 2890
+        },
+        "config": {
+          "name": "imWalkRounds",
+          "value": "0"
+        }
+      },
+      {
+        "id": "n_im_wcount",
+        "kind": "math.incVar",
+        "position": {
+          "x": 3400,
+          "y": 2960
+        },
+        "config": {
+          "name": "imWalkRounds",
+          "current": "{{imWalkRounds}}",
+          "by": 1,
+          "progress": false
+        }
+      },
+      {
+        "id": "n_im_wscan",
+        "kind": "evaluate",
+        "position": {
+          "x": 3640,
+          "y": 3030
+        },
+        "config": {
+          "into": "imWalk",
+          "script": "// Drive the prompt=login re-auth: type the account password, click through\n// \"Stay signed in?\", and hand back to the graph when Microsoft asks for an\n// emailed code or when the browser lands back on outlook.live.com with the\n// authorization code. Returns {act:'code'|'otp'|'blocked'|'working'|'timeout', codeSel, nextSel}.\nfunction sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\nfunction vis(el){if(!el)return false;var r=el.getBoundingClientRect();var s=getComputedStyle(el);return r.width>1&&r.height>1&&s.visibility!=='hidden'&&s.display!=='none';}\nfunction setNative(el,v){var d=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value');if(d&&d.set)d.set.call(el,v);else el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}\nfunction selOf(el){if(!el)return '';if(el.id)return '#'+((window.CSS&&CSS.escape)?CSS.escape(el.id):el.id);var n=el.getAttribute('name');if(n)return el.tagName.toLowerCase()+'[name=\"'+n+'\"]';return '';}\nfunction href(){try{return location.href;}catch(e){return '';}}\nfunction landedCode(){var h=href();return /outlook\\.live\\.com/.test(location.host)&&/[?#&]code=/.test(h);}\nfunction btnBy(rx){var a=document.querySelectorAll(\"button,input[type=submit],input[type=button],a[role=button],[role=button]\"),i,e,t;for(i=0;i<a.length;i++){e=a[i];if(!vis(e)||e.disabled)continue;t=(e.innerText||e.value||e.getAttribute('aria-label')||'').replace(/\\s+/g,' ').trim();if(rx.test(t))return e;}return null;}\nfunction nextBtn(){return document.querySelector('#idSubmit_SAOTCC,#idSIButton9,button[type=submit]')||btnBy(/^(verify|submit|next|sign in|continue)$/i);}\nfunction describe(){function t(x){return String(x||'').replace(/\\s+/g,' ').replace(/[\\w.+-]+@[\\w.-]+/g,'<email>').trim().slice(0,40);}var hs=[],bs=[],fs=[],i,e,a=document.querySelectorAll(\"h1,h2,[role='heading']\");for(i=0;i<a.length&&hs.length<2;i++){e=a[i];if(vis(e)&&t(e.innerText))hs.push(t(e.innerText));}a=document.querySelectorAll(\"button,[role='button'],input[type='submit']\");for(i=0;i<a.length&&bs.length<5;i++){e=a[i];if(!vis(e))continue;var x=t(e.innerText||e.value||e.getAttribute('aria-label'));if(x)bs.push(x);}a=document.querySelectorAll(\"input\");for(i=0;i<a.length&&fs.length<4;i++){e=a[i];if(vis(e))fs.push((e.getAttribute('type')||'text')+'#'+(e.id||e.getAttribute('name')||''));}var q='';try{var m=location.search.match(/[?&](error(_description)?|error_subcode)=([^&]{0,60})/);if(m)q=' '+m[1]+'='+decodeURIComponent(m[3]).replace(/\\+/g,' ').slice(0,60);}catch(_){}return (location.host+location.pathname.slice(0,30)+q+' | '+hs.join(' / ')+' | fields '+fs.join(',')+' | buttons '+bs.join(', ')).slice(0,230);}\nvar rounds=Number(\"{{imWalkRounds}}\")||0;\nvar t0=Date.now();\nwhile(Date.now()-t0<13000){\n  if(landedCode())return {act:'code'};\n  if(/outlook\\.live\\.com/.test(location.host)&&/[?&]error=/.test(href()))return {act:'blocked',detail:describe()};\n  var body=(document.body&&document.body.innerText||'');\n  if(/that microsoft account doesn.?t exist|account has been locked|you.?ve tried to sign in too many times|something went wrong/i.test(body))return {act:'blocked',detail:describe()};\n  // Password entry.\n  var pw=document.querySelector(\"input[type=password]:not([disabled])\");\n  if(vis(pw)){setNative(pw,\"{{password}}\");await sleep(300);var nb=document.querySelector('#idSIButton9,button[type=submit]')||btnBy(/^(sign in|next)$/i);if(nb){nb.click();await sleep(1800);continue;}}\n  // \"Stay signed in?\" KMSI.\n  if(/stay signed in|keep me signed in/i.test(body)){var y=document.querySelector('#idSIButton9')||btnBy(/^(yes|next)$/i);if(y){y.click();await sleep(1800);continue;}}\n  // A one-time code box (step-up). Hand back so the graph can read the email.\n  var code=null,ins=document.querySelectorAll(\"input\"),i,e;\n  for(i=0;i<ins.length;i++){e=ins[i];if(!vis(e)||e.disabled||e.readOnly)continue;var ty=(e.getAttribute('type')||'text').toLowerCase();if(!/^(text|tel|number)$/.test(ty))continue;if(Number(e.maxLength)===1)continue;if(/code|otc|otp/i.test((e.id||'')+(e.getAttribute('name')||'')+(e.getAttribute('aria-label')||e.getAttribute('placeholder')||''))||/enter (the |your )?code|we sent a code|verification code/i.test(body)){code=e;break;}}\n  if(code&&\"{{recoveryEmail}}\"!==\"\"){var cs=selOf(code);if(cs)return {act:'otp',codeSel:cs,nextSel:selOf(nextBtn())};}\n  // \"Verify your identity\" chooser: pick the email option if offered.\n  var em=btnBy(/e-?mail .*@|send a code to .*@|email/i);if(em){em.click();await sleep(1500);continue;}\n  // Generic advance.\n  var b=btnBy(/^(next|yes|continue|sign in|verify|ok)$/i);if(b){b.click();await sleep(1500);continue;}\n  await sleep(700);\n}\nif(landedCode())return {act:'code'};\nif(rounds>=8)return {act:'timeout',detail:describe()};\nreturn {act:'working'};",
+          "statusText": "Completing the sign-in",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_im_code_br",
+        "kind": "branch",
+        "position": {
+          "x": 3400,
+          "y": 3100
+        },
+        "config": {
+          "op": "==",
+          "left": "{{imWalk.act}}",
+          "right": "code"
+        }
+      },
+      {
+        "id": "n_im_mint",
+        "kind": "evaluate",
+        "position": {
+          "x": 3640,
+          "y": 3170
         },
         "config": {
           "into": "imapStep",
-          "script": "if (location.host !== 'outlook.live.com') return {state:'failed',detail:'the mailbox is not open ('+location.host+location.pathname.slice(0,30)+')'};\n// Switches IMAP on for the signed-in Outlook mailbox with the same request the\n// settings page (\"Forwarding and IMAP\", \"Let devices and apps use IMAP\") sends.\n// The phone layout of Outlook has no such setting, so the page cannot be clicked there.\n// The request is signed with the mailbox token the page keeps in its own storage.\nfunction sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\nfunction ub(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}\nasync function mailboxToken(){\n  var ck=document.cookie.split('; ').filter(function(x){return x.indexOf('msal.cache.encryption=')===0;})[0],meta=null,base=null;\n  if(ck){try{meta=JSON.parse(decodeURIComponent(ck.slice(ck.indexOf('=')+1)));base=await crypto.subtle.importKey('raw',ub(meta.key),'HKDF',false,['deriveKey']);}catch(e){base=null;}}\n  var keys=Object.keys(localStorage),i,k,v,best=null;\n  for(i=0;i<keys.length;i++){k=keys[i];\n    if(!/\\|accesstoken\\|/i.test(k)||!/service::outlook\\.office\\.com::mbi_ssl/i.test(k))continue;\n    try{v=JSON.parse(localStorage.getItem(k));}catch(e){continue;}\n    if(v&&!v.secret&&v.data&&v.nonce&&base){\n      var parts=k.split('|'),at=-1,j;for(j=0;j<parts.length;j++)if(/^accesstoken$/i.test(parts[j]))at=j;\n      var ctxs=[at>=0?parts[at+1]||'':'',''],c;\n      for(c=0;c<ctxs.length;c++){try{\n        var key=await crypto.subtle.deriveKey({name:'HKDF',salt:ub(v.nonce),hash:'SHA-256',info:new TextEncoder().encode(ctxs[c])},base,{name:'AES-GCM',length:256},false,['decrypt']);\n        v=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(12)},key,ub(v.data))));break;}catch(e){}}\n    }\n    if(v&&v.secret&&(!best||Number(v.expiresOn||0)>Number(best.expiresOn||0)))best=v;\n  }\n  if(!best)return '';\n  if(Number(best.expiresOn||0)>0&&Number(best.expiresOn)*1000<Date.now()+30000)return '';\n  return best.secret;\n}\nasync function owa(action,body,token){\n  var n=Math.floor(Math.random()*40)+60;\n  var r=await fetch('/owa/0/service.svc?action='+action+'&app=Mail&n='+n,{method:'POST',credentials:'include',headers:{'action':action,'authorization':'MSAuth1.0 usertoken=\"'+token+'\", type=\"MSACT\"','content-type':'application/json; charset=utf-8','x-owa-urlpostdata':encodeURIComponent(JSON.stringify(body)),'x-req-source':'Mail'}});\n  var t=await r.text(),j=null;try{j=JSON.parse(t);}catch(e){}\n  var x='';try{x=r.headers.get('x-owa-extendederrormessage')||r.headers.get('x-owa-error')||'';}catch(e){}\n  return {status:r.status,json:j,text:x?'\"'+x+'\"':t.replace(/[\\w.+-]+@[\\w.-]+/g,'<email>').slice(0,100)};\n}\nvar HEAD={'__type':'JsonRequestHeaders:#Exchange','RequestServerVersion':'V2018_01_08','TimeZoneContext':{'__type':'TimeZoneContext:#Exchange','TimeZoneDefinition':{'__type':'TimeZoneDefinitionType:#Exchange','Id':'Greenwich Standard Time'}}};\nfunction opts(res){var j=res&&res.json||{};var o=j.Options||(j.Body&&j.Body.Options)||j;return o&&typeof o==='object'?o:{};}\nvar token='',deadline=Date.now()+40000;\nwhile(Date.now()<deadline){token=await mailboxToken();if(token)break;await sleep(1000);}\nif(!token)return {state:'no-token',detail:'the mailbox page had not stored its sign-in token after 40 s ('+location.host+location.pathname.slice(0,30)+')'};\nvar before=await owa('GetConsumerMailbox',{'__type':'GetConsumerMailboxRequest:#Exchange','Header':HEAD},token);\nif(before.status!==200)return {state:'failed',detail:'Outlook did not give the mailbox settings (answer '+before.status+' '+before.text+')'};\nvar cur=opts(before);\nif(cur.ImapEnabled===true)return {state:'on',detail:'already on'};\nvar set=await owa('SetConsumerMailbox',{'__type':'SetConsumerMailboxRequest:#Exchange','Header':HEAD,'Options':{'PopEnabled':cur.PopEnabled===true,'PopMessageDeleteEnabled':cur.PopMessageDeleteEnabled===true,'ImapEnabled':true}},token);\nif(set.status!==200)return {state:'failed',detail:'Outlook refused the change (answer '+set.status+' '+set.text+')'};\nawait sleep(1200);\nvar after=await owa('GetConsumerMailbox',{'__type':'GetConsumerMailboxRequest:#Exchange','Header':HEAD},token);\nvar now=opts(after);\nif(now.ImapEnabled===true)return {state:'on',detail:'switched on'};\nreturn {state:'failed',detail:'the change was sent but the mailbox still reports IMAP '+JSON.stringify(now.ImapEnabled)+'; answer: '+set.text};\n",
+          "script": "// On outlook.live.com with the authorization code in the URL: redeem it for the\n// app-asserted OWA token (code -> token -> MBI_SSL refresh grant), then read and,\n// if off, flip consumer-mailbox IMAP with the same service.svc request the\n// settings page sends.\nfunction sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}\nif(location.host!=='outlook.live.com')return {state:'failed',detail:'the return page is not outlook.live.com ('+location.host+')'};\nvar m=href_code();function href_code(){var h='';try{h=location.href;}catch(e){}var x=h.match(/[?#&]code=([^&]+)/);return x?decodeURIComponent(x[1]):'';}\nif(!m)return {state:'failed',detail:'no sign-in code came back on the return URL'};\nvar CLIENT='9199bf20-a13f-4107-85dc-02114787ef48',SCOPE='https://outlook.office.com/.default openid profile offline_access',MBI='service::outlook.office.com::MBI_SSL openid profile offline_access',CLAIMS='{\"access_token\":{\"xms_cc\":{\"values\":[\"CP1\"]}}}';\nasync function tok(fields){var b=new URLSearchParams();for(var k in fields)b.set(k,fields[k]);var r=await fetch('https://login.microsoftonline.com/consumers/oauth2/v2.0/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:b.toString()});var t=await r.text(),j=null;try{j=JSON.parse(t);}catch(e){}return {status:r.status,j:j};}\nvar r1=await tok({client_id:CLIENT,grant_type:'authorization_code',code:m,redirect_uri:'https://outlook.live.com/mail/',code_verifier:\"{{imapVerifier}}\",scope:SCOPE,client_info:'1',claims:CLAIMS});\nif(!r1.j||!r1.j.access_token)return {state:'failed',detail:'token step '+r1.status+': '+((r1.j&&(r1.j.error||''))||'no access_token')};\nvar token=r1.j.access_token;\nif(r1.j.refresh_token){var r2=await tok({client_id:CLIENT,grant_type:'refresh_token',refresh_token:r1.j.refresh_token,redirect_uri:'https://outlook.live.com/mail/oauthRedirect.html',scope:MBI,client_info:'1',claims:CLAIMS});if(r2.j&&r2.j.access_token)token=r2.j.access_token;}\nasync function owa(action,body){var n=Math.floor(Math.random()*40)+60;var r=await fetch('/owa/0/service.svc?action='+action+'&app=Mail&n='+n,{method:'POST',credentials:'include',headers:{'action':action,'authorization':'MSAuth1.0 usertoken=\"'+token+'\", type=\"MSACT\"','content-type':'application/json; charset=utf-8','x-owa-urlpostdata':encodeURIComponent(JSON.stringify(body)),'x-req-source':'Mail'}});var t=await r.text(),j=null;try{j=JSON.parse(t);}catch(e){}var x='';try{x=r.headers.get('x-owa-extendederrormessage')||r.headers.get('x-owa-error')||'';}catch(e){}return {status:r.status,json:j,text:x?'\"'+x+'\"':t.replace(/[\\w.+-]+@[\\w.-]+/g,'<email>').slice(0,100)};}\nvar HEAD={'__type':'JsonRequestHeaders:#Exchange','RequestServerVersion':'V2018_01_08','TimeZoneContext':{'__type':'TimeZoneContext:#Exchange','TimeZoneDefinition':{'__type':'TimeZoneDefinitionType:#Exchange','Id':'Greenwich Standard Time'}}};\nfunction opts(res){var j=res&&res.json||{};var o=j.Options||(j.Body&&j.Body.Options)||j;return o&&typeof o==='object'?o:{};}\nvar before=await owa('GetConsumerMailbox',{'__type':'GetConsumerMailboxRequest:#Exchange','Header':HEAD});\nif(before.status!==200)return {state:'failed',detail:'Outlook did not give the mailbox settings (answer '+before.status+' '+before.text+')'};\nvar cur=opts(before);\nif(cur.ImapEnabled===true)return {state:'on',detail:'already on (app-asserted token)'};\nvar set=await owa('SetConsumerMailbox',{'__type':'SetConsumerMailboxRequest:#Exchange','Header':HEAD,'Options':{'PopEnabled':cur.PopEnabled===true,'PopMessageDeleteEnabled':cur.PopMessageDeleteEnabled===true,'ImapEnabled':true}});\nif(set.status!==200)return {state:'failed',detail:'Outlook refused the change (answer '+set.status+' '+set.text+')'};\nawait sleep(1200);\nvar after=await owa('GetConsumerMailbox',{'__type':'GetConsumerMailboxRequest:#Exchange','Header':HEAD});\nif(opts(after).ImapEnabled===true)return {state:'on',detail:'switched on (app-asserted token)'};\nreturn {state:'failed',detail:'the change was sent but IMAP still reads '+JSON.stringify(opts(after).ImapEnabled)+'; answer '+set.text};",
           "statusText": "Asking Outlook to switch IMAP on"
         }
       },
       {
-        "id": "n_imap_on_note",
+        "id": "n_im_state_br",
+        "kind": "branch",
+        "position": {
+          "x": 3400,
+          "y": 3240
+        },
+        "config": {
+          "op": "==",
+          "left": "{{imapStep.state}}",
+          "right": "on"
+        }
+      },
+      {
+        "id": "n_im_on",
         "kind": "setVar",
         "position": {
-          "x": 2200,
-          "y": 1880
+          "x": 3640,
+          "y": 3310
         },
         "config": {
           "name": "imapNote",
@@ -3057,15 +3154,161 @@
         }
       },
       {
-        "id": "n_imap_off_note",
+        "id": "n_im_off",
         "kind": "setVar",
         "position": {
-          "x": 2200,
-          "y": 1960
+          "x": 3400,
+          "y": 3380
         },
         "config": {
           "name": "imapNote",
-          "value": " (IMAP not on: Outlook refused)"
+          "value": " (IMAP not on: {{imapStep.detail}})"
+        }
+      },
+      {
+        "id": "n_im_otp_br",
+        "kind": "branch",
+        "position": {
+          "x": 3640,
+          "y": 3450
+        },
+        "config": {
+          "op": "==",
+          "left": "{{imWalk.act}}",
+          "right": "otp"
+        }
+      },
+      {
+        "id": "n_im_otp_wait",
+        "kind": "imap.waitForMessage",
+        "position": {
+          "x": 3400,
+          "y": 3520
+        },
+        "config": {
+          "recipient": "{{recoveryEmail}}",
+          "domainId": "{{recoveryEmailDomainId}}",
+          "preferRunInbox": true,
+          "codeOnly": true,
+          "codeRegex": "\\b\\d{4,8}\\b",
+          "timeoutMs": 150000,
+          "into": "imOtpCode",
+          "statusText": "Waiting for the sign-in code email"
+        }
+      },
+      {
+        "id": "n_im_otp_fill",
+        "kind": "fill",
+        "position": {
+          "x": 3640,
+          "y": 3590
+        },
+        "config": {
+          "selector": "{{imWalk.codeSel}}",
+          "value": "{{imOtpCode}}",
+          "speed": "natural",
+          "typos": false,
+          "instant": false,
+          "timeoutMs": 20000,
+          "statusText": "Typing the sign-in code"
+        }
+      },
+      {
+        "id": "n_im_otp_next_br",
+        "kind": "branch",
+        "position": {
+          "x": 3400,
+          "y": 3660
+        },
+        "config": {
+          "op": "!=",
+          "left": "{{imWalk.nextSel}}",
+          "right": ""
+        }
+      },
+      {
+        "id": "n_im_otp_next",
+        "kind": "click",
+        "position": {
+          "x": 3640,
+          "y": 3730
+        },
+        "config": {
+          "selector": "{{imWalk.nextSel}}",
+          "timeoutMs": 15000,
+          "statusText": "Submitting the sign-in code"
+        }
+      },
+      {
+        "id": "n_im_otp_dwell",
+        "kind": "dwell",
+        "position": {
+          "x": 3400,
+          "y": 3800
+        },
+        "config": {
+          "ms": 1800
+        }
+      },
+      {
+        "id": "n_im_blocked_br",
+        "kind": "branch",
+        "position": {
+          "x": 3640,
+          "y": 3870
+        },
+        "config": {
+          "op": "==",
+          "left": "{{imWalk.act}}",
+          "right": "blocked"
+        }
+      },
+      {
+        "id": "n_im_blocknote",
+        "kind": "setVar",
+        "position": {
+          "x": 3400,
+          "y": 3940
+        },
+        "config": {
+          "name": "imapNote",
+          "value": " (IMAP not on: sign-in was refused at {{imWalk.detail}})"
+        }
+      },
+      {
+        "id": "n_im_work_br",
+        "kind": "branch",
+        "position": {
+          "x": 3640,
+          "y": 4010
+        },
+        "config": {
+          "op": "==",
+          "left": "{{imWalk.act}}",
+          "right": "working"
+        }
+      },
+      {
+        "id": "n_im_wdwell",
+        "kind": "dwell",
+        "position": {
+          "x": 3400,
+          "y": 4080
+        },
+        "config": {
+          "ms": 1500
+        }
+      },
+      {
+        "id": "n_im_tonote",
+        "kind": "setVar",
+        "position": {
+          "x": 3640,
+          "y": 4150
+        },
+        "config": {
+          "name": "imapNote",
+          "value": " (IMAP not on: sign-in did not finish, last page {{imWalk.detail}})"
         }
       }
     ],
@@ -4523,21 +4766,9 @@
         "to": "n_imap_check"
       },
       {
-        "id": "e_x_n_imap_check_true",
-        "from": "n_imap_check",
-        "fromPort": "true",
-        "to": "n_imap_tc"
-      },
-      {
         "id": "e_x_n_imap_check_false",
         "from": "n_imap_check",
         "fromPort": "false",
-        "to": "n_sess_check"
-      },
-      {
-        "id": "e_x_n_imap_tc_exit",
-        "from": "n_imap_tc",
-        "fromPort": "exit",
         "to": "n_sess_check"
       },
       {
@@ -4601,58 +4832,214 @@
         "to": "n_backup"
       },
       {
-        "id": "e_x_n_imap_tc_loop",
-        "from": "n_imap_tc",
-        "fromPort": "loop",
-        "to": "n_imap_req"
-      },
-      {
-        "id": "e_x_n_imap_req_next",
-        "from": "n_imap_req",
-        "fromPort": "next",
-        "to": "n_imap_on_br"
-      },
-      {
-        "id": "e_x_n_imap_on_br_true",
-        "from": "n_imap_on_br",
+        "id": "e_im_1",
+        "from": "n_imap_check",
         "fromPort": "true",
-        "to": "n_imap_on_log"
+        "to": "n_im_tc"
       },
       {
-        "id": "e_x_n_imap_on_br_false",
-        "from": "n_imap_on_br",
-        "fromPort": "false",
-        "to": "n_imap_missing"
+        "id": "e_im_2",
+        "from": "n_im_tc",
+        "fromPort": "loop",
+        "to": "n_im_pkce"
       },
       {
-        "id": "e_x_n_imap_on_log_next",
-        "from": "n_imap_on_log",
-        "fromPort": "next",
-        "to": "n_imap_on_note"
+        "id": "e_im_3",
+        "from": "n_im_tc",
+        "fromPort": "exit",
+        "to": "n_sess_check"
       },
       {
-        "id": "e_x_n_imap_on_note_next",
-        "from": "n_imap_on_note",
-        "fromPort": "next",
-        "to": "n_imap_tc"
-      },
-      {
-        "id": "e_x_n_imap_tc_catch",
-        "from": "n_imap_tc",
+        "id": "e_im_4",
+        "from": "n_im_tc",
         "fromPort": "catch",
-        "to": "n_imap_off_note"
+        "to": "n_im_catch"
       },
       {
-        "id": "e_x_n_imap_off_note_next",
-        "from": "n_imap_off_note",
+        "id": "e_im_5",
+        "from": "n_im_catch",
         "fromPort": "next",
-        "to": "n_imap_tc"
+        "to": "n_im_tc"
+      },
+      {
+        "id": "e_im_6",
+        "from": "n_im_pkce",
+        "fromPort": "next",
+        "to": "n_im_setver"
+      },
+      {
+        "id": "e_im_7",
+        "from": "n_im_setver",
+        "fromPort": "next",
+        "to": "n_im_seturl"
+      },
+      {
+        "id": "e_im_8",
+        "from": "n_im_seturl",
+        "fromPort": "next",
+        "to": "n_im_goto"
+      },
+      {
+        "id": "e_im_9",
+        "from": "n_im_goto",
+        "fromPort": "next",
+        "to": "n_im_wreset"
+      },
+      {
+        "id": "e_im_10",
+        "from": "n_im_wreset",
+        "fromPort": "next",
+        "to": "n_im_wcount"
+      },
+      {
+        "id": "e_im_11",
+        "from": "n_im_wcount",
+        "fromPort": "next",
+        "to": "n_im_wscan"
+      },
+      {
+        "id": "e_im_12",
+        "from": "n_im_wscan",
+        "fromPort": "next",
+        "to": "n_im_code_br"
+      },
+      {
+        "id": "e_im_13",
+        "from": "n_im_code_br",
+        "fromPort": "true",
+        "to": "n_im_mint"
+      },
+      {
+        "id": "e_im_14",
+        "from": "n_im_code_br",
+        "fromPort": "false",
+        "to": "n_im_otp_br"
+      },
+      {
+        "id": "e_im_15",
+        "from": "n_im_mint",
+        "fromPort": "next",
+        "to": "n_im_state_br"
+      },
+      {
+        "id": "e_im_16",
+        "from": "n_im_state_br",
+        "fromPort": "true",
+        "to": "n_im_on"
+      },
+      {
+        "id": "e_im_17",
+        "from": "n_im_state_br",
+        "fromPort": "false",
+        "to": "n_im_off"
+      },
+      {
+        "id": "e_im_18",
+        "from": "n_im_on",
+        "fromPort": "next",
+        "to": "n_im_tc"
+      },
+      {
+        "id": "e_im_19",
+        "from": "n_im_off",
+        "fromPort": "next",
+        "to": "n_im_tc"
+      },
+      {
+        "id": "e_im_20",
+        "from": "n_im_otp_br",
+        "fromPort": "true",
+        "to": "n_im_otp_wait"
+      },
+      {
+        "id": "e_im_21",
+        "from": "n_im_otp_br",
+        "fromPort": "false",
+        "to": "n_im_blocked_br"
+      },
+      {
+        "id": "e_im_22",
+        "from": "n_im_otp_wait",
+        "fromPort": "next",
+        "to": "n_im_otp_fill"
+      },
+      {
+        "id": "e_im_23",
+        "from": "n_im_otp_fill",
+        "fromPort": "next",
+        "to": "n_im_otp_next_br"
+      },
+      {
+        "id": "e_im_24",
+        "from": "n_im_otp_next_br",
+        "fromPort": "true",
+        "to": "n_im_otp_next"
+      },
+      {
+        "id": "e_im_25",
+        "from": "n_im_otp_next_br",
+        "fromPort": "false",
+        "to": "n_im_otp_dwell"
+      },
+      {
+        "id": "e_im_26",
+        "from": "n_im_otp_next",
+        "fromPort": "next",
+        "to": "n_im_otp_dwell"
+      },
+      {
+        "id": "e_im_27",
+        "from": "n_im_otp_dwell",
+        "fromPort": "next",
+        "to": "n_im_wcount"
+      },
+      {
+        "id": "e_im_28",
+        "from": "n_im_blocked_br",
+        "fromPort": "true",
+        "to": "n_im_blocknote"
+      },
+      {
+        "id": "e_im_29",
+        "from": "n_im_blocked_br",
+        "fromPort": "false",
+        "to": "n_im_work_br"
+      },
+      {
+        "id": "e_im_30",
+        "from": "n_im_blocknote",
+        "fromPort": "next",
+        "to": "n_im_tc"
+      },
+      {
+        "id": "e_im_31",
+        "from": "n_im_work_br",
+        "fromPort": "true",
+        "to": "n_im_wdwell"
+      },
+      {
+        "id": "e_im_32",
+        "from": "n_im_work_br",
+        "fromPort": "false",
+        "to": "n_im_tonote"
+      },
+      {
+        "id": "e_im_33",
+        "from": "n_im_wdwell",
+        "fromPort": "next",
+        "to": "n_im_wcount"
+      },
+      {
+        "id": "e_im_34",
+        "from": "n_im_tonote",
+        "fromPort": "next",
+        "to": "n_im_tc"
       }
     ],
     "author": {
       "name": "Sete_",
       "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
-      "signature": "fueOsuTTgI1CJ3KhJSGuFNmupth5ZeOy1p8Zo5hKg2TrnORaVZqT6yY4R/DJHvloa60IajDTwzmi58JW6/dFCQ=="
+      "signature": "cWeAj0O5dHop6kDLsg1y5itP9Kx8hTLJJpTKkePOf5Rvhf1SqEas5YDEi+2VoIIPg+joSLwnQcBZ5UFU0b9sCQ=="
     },
     "runSchema": {
       "schemaVersion": 1,
@@ -4745,13 +5132,6 @@
           "hint": "Off: prefer @outlook.com (the surface offers a short list like @outlook.com / @outlook.in / @hotmail.com; falls back to what's offered). On: prefer @hotmail.com."
         },
         {
-          "id": "skipHold",
-          "type": "boolean",
-          "label": "Puzzle only (skip press-and-hold)",
-          "default": false,
-          "hint": "Microsoft picks the check itself: a puzzle (solved by the FunCaptcha solver) or press-and-hold. Which one it picks mostly follows the proxy. On, a run that is asked for press-and-hold stops at once and the account is tried again on another proxy, and a proxy that gave a puzzle is used again for the next account. Set Retries per account to 5 or more with this on."
-        },
-        {
           "id": "holdTries",
           "type": "number",
           "label": "Press-and-hold tries",
@@ -4760,20 +5140,6 @@
           "max": 12,
           "integer": true,
           "hint": "How many times the press-and-hold check is tried before the account is given up. Microsoft's check often refuses the first holds and says to keep going."
-        },
-        {
-          "id": "holdByHand",
-          "type": "boolean",
-          "label": "Hold by hand (diagnosis)",
-          "default": false,
-          "hint": "For finding out why holds are refused. The run stops at the press-and-hold and waits up to 90 seconds for you to hold the button yourself in the browser window. If your own hold is refused too, Microsoft is turning down the device or the proxy, not the way the button was pressed. Use one thread."
-        },
-        {
-          "id": "holdPuzzleRequest",
-          "type": "boolean",
-          "label": "Keep the puzzle's data for the solver",
-          "default": true,
-          "hint": "Microsoft's puzzle frame starts its own Arkose session with the same one-time data the solver needs. On, that request is stopped before it leaves the browser, so the solver gets the data unused; the puzzle in the window stays on its loading screen until the token comes back. If no token comes, the request is let through and the puzzle loads as usual. Turn off to go back to the earlier behaviour."
         },
         {
           "id": "recoveryCatchall",
@@ -4797,25 +5163,11 @@
           "hint": "Only used when the catch-all option above is off: typed on the backup-email page, with no code read. Leave empty to skip that page."
         },
         {
-          "id": "warmupInbox",
-          "type": "boolean",
-          "label": "Open inbox after generation",
-          "default": true,
-          "hint": "Opens the mailbox once after the account is created, so the account has been used and its sign-in is complete."
-        },
-        {
           "id": "enableImap",
           "type": "boolean",
           "label": "Turn on IMAP for the mailbox",
           "default": false,
-          "hint": "After the account is created, switches on \"Let devices and apps use IMAP\" with the request Outlook's own settings page sends, and reads the setting back. Opens the inbox first, whatever the option above says. The run log says when Outlook refuses the change. Outlook mailboxes accept IMAP sign-in with Microsoft sign-in (OAuth) only, not a plain password."
-        },
-        {
-          "id": "saveSession",
-          "type": "boolean",
-          "label": "Keep the signed-in session with the account",
-          "default": true,
-          "hint": "Saves the browser's Microsoft sign-in cookies with the account in the Database, so it can be opened again later without signing in."
+          "hint": "After the account is created, signs in once more with the account's own password (and an emailed code on the recovery email if Microsoft asks) to get the sign-in token Outlook's settings accept, then switches on \"Let devices and apps use IMAP\" and reads the setting back. The run row ends with \"(IMAP on)\" or the reason it is not. Adds a full extra sign-in per account."
         }
       ],
       "runCountOf": "accountCount"
