@@ -1,7 +1,7 @@
 {
   "format": "arcana-marketplace/v1",
   "repository": "quikk1/scrolls-community-tasks",
-  "updatedAt": "2026-12-27",
+  "updatedAt": "2026-12-30",
   "tasks": [
     {
       "id": "tm",
@@ -99,7 +99,7 @@
       "id": "outlook",
       "name": "Outlook Account Generator",
       "description": "Creates Outlook/Hotmail accounts on the profile's own browser engine (proxy + fingerprint + human input, to pass Microsoft's Arkose signals). A generator, not an entry tool: every run makes up its own name, birthday, password and a username built from the name - nothing is taken from a profile and no email list is needed. Uses the current create-account surface (outlook.live.com/mail/?prompt=create_account, fluent=2): email + domain dropdown -> password -> country/birthdate (Fluent dropdowns) -> first/last name -> FunCaptcha (Arkose) solve. Captures the Arkose data blob from the enforcement iframe URL, gets the token from the configured solver, and posts challenge-complete from inside the Arkose frame (the parent only accepts that origin). Fails fast on taken emails, SMS gates, and flagged exit IPs. Adds a recovery email on your catch-all when Microsoft asks for one (code read from the inbox picked on the Run dialog's Inbox tab; default the catch-all's own mailbox), saves to the Database, and opens the inbox once to warm the account. Needs a captcha key in Key Vault; proxies recommended. Outlook gen.",
-      "version": "2.9.29",
+      "version": "2.9.31",
       "author": {
         "name": "Sete_",
         "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E="

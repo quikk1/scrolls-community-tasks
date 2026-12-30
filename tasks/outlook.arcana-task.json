@@ -1,9 +1,9 @@
 {
   "format": "arcana-task/v1",
-  "exportedAt": "2026-12-27T04:05:26.000Z",
+  "exportedAt": "2026-12-30T13:33:18.777Z",
   "graph": {
     "schemaVersion": 1,
-    "version": "2.9.29",
+    "version": "2.9.31",
     "metadata": {
       "id": "outlook",
       "name": "Outlook Account Generator",
@@ -5039,7 +5039,7 @@
     "author": {
       "name": "Sete_",
       "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
-      "signature": "cWeAj0O5dHop6kDLsg1y5itP9Kx8hTLJJpTKkePOf5Rvhf1SqEas5YDEi+2VoIIPg+joSLwnQcBZ5UFU0b9sCQ=="
+      "signature": "IbESt94jtNJ6SIpKhW04iJ4PtxtKGVlVyjXOv1h/wdRGeBP3QJ2Vxt2zNsQcbIKsHE9EU4POcVsHMc6KxtGgAg=="
     },
     "runSchema": {
       "schemaVersion": 1,
@@ -5104,7 +5104,7 @@
       },
       "threads": {
         "default": 3,
-        "max": 50
+        "max": 10
       },
       "runCount": "single",
       "inputs": [
