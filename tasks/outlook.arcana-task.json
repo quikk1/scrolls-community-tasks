@@ -1,14 +1,14 @@
 {
   "format": "arcana-task/v1",
-  "exportedAt": "2026-12-31T19:46:21.000Z",
+  "exportedAt": "2026-12-31T23:47:45.000Z",
   "graph": {
     "schemaVersion": 1,
-    "version": "2.9.32",
+    "version": "2.9.33",
     "metadata": {
       "id": "outlook",
       "name": "Outlook Account Generator",
       "class": "account-generator",
-      "description": "Creates Outlook/Hotmail accounts on the profile's own browser engine (proxy + fingerprint + human input, to pass Microsoft's Arkose signals). A generator, not an entry tool: every run makes up its own name, birthday, password and a username built from the name - nothing is taken from a profile and no email list is needed. Uses the current create-account surface (outlook.live.com/mail/?prompt=create_account, fluent=2): email + domain dropdown -> password -> country/birthdate (Fluent dropdowns) -> first/last name -> FunCaptcha (Arkose) solve. Captures the Arkose data blob from the enforcement iframe URL, gets the token from the configured solver, and posts challenge-complete from inside the Arkose frame (the parent only accepts that origin). Fails fast on taken emails, SMS gates, and flagged exit IPs. Adds a recovery email on your own domain when Microsoft asks for one: a catch-all saved in Settings, or any other domain typed on the Run dialog when its code is read through AYCD, Mailman or a mailbox picked on the Inbox tab (default: the saved catch-all's own mailbox). The recovery settings are checked before sign-up starts, saves to the Database, and opens the inbox once to warm the account. Needs a captcha key in Key Vault; proxies recommended. Outlook gen.",
+      "description": "Creates Outlook/Hotmail accounts on the profile's own browser engine (proxy + fingerprint + human input, to pass Microsoft's Arkose signals). A generator, not an entry tool: every run makes up its own name, birthday, password and a username built from the name - nothing is taken from a profile and no email list is needed. Uses the current create-account surface (outlook.live.com/mail/?prompt=create_account, fluent=2): email + domain dropdown -> password -> country/birthdate (Fluent dropdowns) -> first/last name -> FunCaptcha (Arkose) solve. Captures the Arkose data blob from the enforcement iframe URL, gets the token from the configured solver, and posts challenge-complete from inside the Arkose frame (the parent only accepts that origin). Fails fast on taken emails, SMS gates, and flagged exit IPs. Adds a recovery email on your own domain when Microsoft asks for one: one or more catch-alls saved in Settings, ticked on the Run dialog (several ticked = one per account, at random), or any other domain typed there when its code is read through AYCD, Mailman or a mailbox picked on the Inbox tab (default: the saved catch-all's own mailbox). The recovery settings are checked before sign-up starts, saves to the Database, and opens the inbox once to warm the account. Needs a captcha key in Key Vault; proxies recommended. Outlook gen.",
       "tags": [
         "outlook",
         "hotmail",
@@ -40,11 +40,11 @@
         },
         {
           "id": "recoveryDomain",
-          "label": "Recovery email domain (optional)",
+          "label": "Other recovery email domain (optional)",
           "type": "string",
           "defaultValue": "",
           "placeholder": "your-catchall.com",
-          "hint": "The domain the address is made on. Either a catch-all saved in Settings → Catchalls (its domain or its label), or any other domain of yours, typed like example.com: for that one, set Recovery code inbox on the Inbox tab to AYCD, Mailman or a mailbox that gets its mail. Empty = the catch-all picked on the Inbox tab, else the first one in Settings → Catchalls."
+          "hint": "Used when nothing is ticked above. A domain of yours that is not saved in Settings → Catchalls, typed like example.com: set Recovery code inbox on the Inbox tab to AYCD, Mailman or a mailbox that gets its mail. A saved catch-all's domain or label also works here."
         },
         {
           "id": "backupEmail",
@@ -158,6 +158,14 @@
       },
       {
         "name": "recFree",
+        "initial": ""
+      },
+      {
+        "name": "recName",
+        "initial": ""
+      },
+      {
+        "name": "recProbeDomainId",
         "initial": ""
       }
     ],
@@ -1418,7 +1426,7 @@
         "config": {
           "style": "exact",
           "local": "{{emailLocal}}",
-          "domainId": "{{inputs.recoveryDomain}}",
+          "domainId": "{{recProbeDomainId}}",
           "into": "recoveryEmail",
           "preferRunInbox": true
         }
@@ -3361,7 +3369,7 @@
         },
         "config": {
           "style": "random",
-          "domainId": "{{inputs.recoveryDomain}}",
+          "domainId": "{{recName}}",
           "into": "recProbe",
           "preferRunInbox": true
         }
@@ -3425,7 +3433,7 @@
           "y": 760
         },
         "config": {
-          "message": "The recovery email has no domain to be made on. Type one under Recovery email domain, save a catch-all in Settings → Catchalls, or switch Add a recovery email off. Nothing was signed up. (no retry)"
+          "message": "The recovery email has no domain to be made on. Tick a catch-all under Saved catch-alls to use, type a domain under Other recovery email domain, save a catch-all in Settings → Catchalls, or switch Add a recovery email off. Nothing was signed up. (no retry)"
         }
       },
       {
@@ -3436,7 +3444,7 @@
           "y": 830
         },
         "config": {
-          "message": "Recovery email domain is set to {{inputs.recoveryDomain}}, which is not a saved catch-all (domain or label) and is not a domain name. Type it like example.com. Nothing was signed up. (no retry)"
+          "message": "Other recovery email domain is set to {{inputs.recoveryDomain}}, which is not a saved catch-all (domain or label) and is not a domain name. Type it like example.com. Nothing was signed up. (no retry)"
         }
       },
       {
@@ -3565,6 +3573,43 @@
         "config": {
           "name": "recoveryEmailDomainId",
           "value": ""
+        }
+      },
+      {
+        "id": "n_rc_list_br",
+        "kind": "branch",
+        "position": {
+          "x": -940,
+          "y": 300
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{inputs.recoveryCatchalls}}",
+          "right": "^(?![\\s\\S]*\\{\\{)[\\s\\S]*\\S"
+        }
+      },
+      {
+        "id": "n_rc_name_list",
+        "kind": "setVar",
+        "position": {
+          "x": -1180,
+          "y": 370
+        },
+        "config": {
+          "name": "recName",
+          "value": "{{inputs.recoveryCatchalls}}"
+        }
+      },
+      {
+        "id": "n_rc_name_typed",
+        "kind": "setVar",
+        "position": {
+          "x": -940,
+          "y": 370
+        },
+        "config": {
+          "name": "recName",
+          "value": "{{inputs.recoveryDomain}}"
         }
       }
     ],
@@ -5292,12 +5337,6 @@
         "to": "n_dup_tc"
       },
       {
-        "id": "e_rc_3",
-        "from": "n_rc_on",
-        "fromPort": "false",
-        "to": "n_rc_tc"
-      },
-      {
         "id": "e_rc_4",
         "from": "n_rc_tc",
         "fromPort": "loop",
@@ -5434,12 +5473,42 @@
         "from": "n_rf_id",
         "fromPort": "next",
         "to": "n_rec_note"
+      },
+      {
+        "id": "e_rl_1",
+        "from": "n_rc_on",
+        "fromPort": "false",
+        "to": "n_rc_list_br"
+      },
+      {
+        "id": "e_rl_2",
+        "from": "n_rc_list_br",
+        "fromPort": "true",
+        "to": "n_rc_name_list"
+      },
+      {
+        "id": "e_rl_3",
+        "from": "n_rc_name_list",
+        "fromPort": "next",
+        "to": "n_rc_tc"
+      },
+      {
+        "id": "e_rl_4",
+        "from": "n_rc_list_br",
+        "fromPort": "false",
+        "to": "n_rc_name_typed"
+      },
+      {
+        "id": "e_rl_5",
+        "from": "n_rc_name_typed",
+        "fromPort": "next",
+        "to": "n_rc_tc"
       }
     ],
     "author": {
       "name": "Sete_",
       "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
-      "signature": "CqJijeNYb7s4qOZuuBdxwflj62VI9+2q9v3cjVyzT1mkgCYKW7R3grEwPSpxJmfH8TAJ3SLS9TtAtS1k44IICQ=="
+      "signature": "bY9bbopSPob5DCtIAGUQylKHvKRlTb9IPSmzbBl9PEO/3uYCesb0vt6FqSR4ivYCQNZZL9zhEpuwRzQ8uRtFBw=="
     },
     "runSchema": {
       "schemaVersion": 1,
@@ -5549,11 +5618,21 @@
           "hint": "When Microsoft asks for another email after sign-up, adds <account name>@<your domain> and reads the code it sends. Where the code is read: Inbox tab."
         },
         {
+          "id": "recoveryCatchalls",
+          "type": "options",
+          "render": "checklist",
+          "label": "Saved catch-alls to use (optional)",
+          "discover": {
+            "host": "catchalls"
+          },
+          "hint": "The catch-alls saved in Settings → Catchalls. Tick the ones the recovery email may be made on: with several ticked, each account uses one of them, picked at random. Nothing ticked = the domain typed below, else the catch-all picked on the Inbox tab, else the first one in Settings → Catchalls."
+        },
+        {
           "id": "recoveryDomain",
           "type": "text",
-          "label": "Recovery email domain (optional)",
+          "label": "Other recovery email domain (optional)",
           "default": "",
-          "hint": "The domain the address is made on. Either a catch-all saved in Settings → Catchalls (its domain or its label), or any other domain of yours, typed like example.com: for that one, set Recovery code inbox on the Inbox tab to AYCD, Mailman or a mailbox that gets its mail. Empty = the catch-all picked on the Inbox tab, else the first one in Settings → Catchalls."
+          "hint": "Used when nothing is ticked above. A domain of yours that is not saved in Settings → Catchalls, typed like example.com: set Recovery code inbox on the Inbox tab to AYCD, Mailman or a mailbox that gets its mail. A saved catch-all's domain or label also works here."
         },
         {
           "id": "backupEmail",
