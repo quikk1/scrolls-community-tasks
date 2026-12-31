@@ -1,14 +1,14 @@
 {
   "format": "arcana-task/v1",
-  "exportedAt": "2026-12-30T13:33:18.777Z",
+  "exportedAt": "2026-12-31T19:46:21.000Z",
   "graph": {
     "schemaVersion": 1,
-    "version": "2.9.31",
+    "version": "2.9.32",
     "metadata": {
       "id": "outlook",
       "name": "Outlook Account Generator",
       "class": "account-generator",
-      "description": "Creates Outlook/Hotmail accounts on the profile's own browser engine (proxy + fingerprint + human input, to pass Microsoft's Arkose signals). A generator, not an entry tool: every run makes up its own name, birthday, password and a username built from the name - nothing is taken from a profile and no email list is needed. Uses the current create-account surface (outlook.live.com/mail/?prompt=create_account, fluent=2): email + domain dropdown -> password -> country/birthdate (Fluent dropdowns) -> first/last name -> FunCaptcha (Arkose) solve. Captures the Arkose data blob from the enforcement iframe URL, gets the token from the configured solver, and posts challenge-complete from inside the Arkose frame (the parent only accepts that origin). Fails fast on taken emails, SMS gates, and flagged exit IPs. Adds a recovery email on your catch-all when Microsoft asks for one (code read from the inbox picked on the Run dialog's Inbox tab; default the catch-all's own mailbox), saves to the Database, and opens the inbox once to warm the account. Needs a captcha key in Key Vault; proxies recommended. Outlook gen.",
+      "description": "Creates Outlook/Hotmail accounts on the profile's own browser engine (proxy + fingerprint + human input, to pass Microsoft's Arkose signals). A generator, not an entry tool: every run makes up its own name, birthday, password and a username built from the name - nothing is taken from a profile and no email list is needed. Uses the current create-account surface (outlook.live.com/mail/?prompt=create_account, fluent=2): email + domain dropdown -> password -> country/birthdate (Fluent dropdowns) -> first/last name -> FunCaptcha (Arkose) solve. Captures the Arkose data blob from the enforcement iframe URL, gets the token from the configured solver, and posts challenge-complete from inside the Arkose frame (the parent only accepts that origin). Fails fast on taken emails, SMS gates, and flagged exit IPs. Adds a recovery email on your own domain when Microsoft asks for one: a catch-all saved in Settings, or any other domain typed on the Run dialog when its code is read through AYCD, Mailman or a mailbox picked on the Inbox tab (default: the saved catch-all's own mailbox). The recovery settings are checked before sign-up starts, saves to the Database, and opens the inbox once to warm the account. Needs a captcha key in Key Vault; proxies recommended. Outlook gen.",
       "tags": [
         "outlook",
         "hotmail",
@@ -33,18 +33,18 @@
         },
         {
           "id": "recoveryCatchall",
-          "label": "Add a recovery email from your catch-all",
+          "label": "Add a recovery email on your own domain",
           "type": "boolean",
           "defaultValue": true,
-          "hint": "When Microsoft asks for another email after sign-up, adds <account name>@<your catch-all domain> and reads the code it sends. Where the code is read: Inbox tab."
+          "hint": "When Microsoft asks for another email after sign-up, adds <account name>@<your domain> and reads the code it sends. Where the code is read: Inbox tab."
         },
         {
           "id": "recoveryDomain",
-          "label": "Catch-all domain (optional)",
+          "label": "Recovery email domain (optional)",
           "type": "string",
           "defaultValue": "",
           "placeholder": "your-catchall.com",
-          "hint": "Which catch-all the address is made on: its domain or its label. Empty = the catch-all picked on the Inbox tab, else the first one in Settings → Catchalls."
+          "hint": "The domain the address is made on. Either a catch-all saved in Settings → Catchalls (its domain or its label), or any other domain of yours, typed like example.com: for that one, set Recovery code inbox on the Inbox tab to AYCD, Mailman or a mailbox that gets its mail. Empty = the catch-all picked on the Inbox tab, else the first one in Settings → Catchalls."
         },
         {
           "id": "backupEmail",
@@ -52,7 +52,7 @@
           "type": "string",
           "defaultValue": "",
           "placeholder": "recovery@your-catchall.com",
-          "hint": "Only used when the catch-all option above is off: typed on the backup-email page, with no code read. Leave empty to skip that page."
+          "hint": "Only used when the recovery email option above is off: typed on the backup-email page, with no code read. Leave empty to skip that page."
         }
       ]
     },
@@ -142,6 +142,22 @@
       },
       {
         "name": "imOtpCode",
+        "initial": ""
+      },
+      {
+        "name": "recProbe",
+        "initial": ""
+      },
+      {
+        "name": "recMode",
+        "initial": ""
+      },
+      {
+        "name": "recProbeCode",
+        "initial": ""
+      },
+      {
+        "name": "recFree",
         "initial": ""
       }
     ],
@@ -3310,6 +3326,246 @@
           "name": "imapNote",
           "value": " (IMAP not on: sign-in did not finish, last page {{imWalk.detail}})"
         }
+      },
+      {
+        "id": "n_rc_on",
+        "kind": "branch",
+        "position": {
+          "x": -460,
+          "y": 270
+        },
+        "config": {
+          "op": "ieq",
+          "left": "{{inputs.recoveryCatchall}}",
+          "right": "false"
+        }
+      },
+      {
+        "id": "n_rc_tc",
+        "kind": "tryCatch",
+        "position": {
+          "x": -700,
+          "y": 340
+        },
+        "config": {
+          "catchLog": "No saved catch-all fits the recovery email ({{LAST_ERROR}}); looking at the domain typed and the Inbox tab instead",
+          "catchLevel": "info"
+        }
+      },
+      {
+        "id": "n_rc_probe",
+        "kind": "email.catchall",
+        "position": {
+          "x": -460,
+          "y": 410
+        },
+        "config": {
+          "style": "random",
+          "domainId": "{{inputs.recoveryDomain}}",
+          "into": "recProbe",
+          "preferRunInbox": true
+        }
+      },
+      {
+        "id": "n_rc_saved_br",
+        "kind": "branch",
+        "position": {
+          "x": -700,
+          "y": 480
+        },
+        "config": {
+          "op": "!=",
+          "left": "{{recProbe}}",
+          "right": ""
+        }
+      },
+      {
+        "id": "n_rc_mode_saved",
+        "kind": "setVar",
+        "position": {
+          "x": -460,
+          "y": 550
+        },
+        "config": {
+          "name": "recMode",
+          "value": "saved"
+        }
+      },
+      {
+        "id": "n_rc_dom_br",
+        "kind": "branch",
+        "position": {
+          "x": -700,
+          "y": 620
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{inputs.recoveryDomain}}",
+          "right": "^\\s*@?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+\\s*$"
+        }
+      },
+      {
+        "id": "n_rc_typed_br",
+        "kind": "branch",
+        "position": {
+          "x": -460,
+          "y": 690
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{inputs.recoveryDomain}}",
+          "right": "\\S"
+        }
+      },
+      {
+        "id": "n_rc_fail_none",
+        "kind": "fail",
+        "position": {
+          "x": -700,
+          "y": 760
+        },
+        "config": {
+          "message": "The recovery email has no domain to be made on. Type one under Recovery email domain, save a catch-all in Settings → Catchalls, or switch Add a recovery email off. Nothing was signed up. (no retry)"
+        }
+      },
+      {
+        "id": "n_rc_fail_form",
+        "kind": "fail",
+        "position": {
+          "x": -460,
+          "y": 830
+        },
+        "config": {
+          "message": "Recovery email domain is set to {{inputs.recoveryDomain}}, which is not a saved catch-all (domain or label) and is not a domain name. Type it like example.com. Nothing was signed up. (no retry)"
+        }
+      },
+      {
+        "id": "n_rc_rd_tc",
+        "kind": "tryCatch",
+        "position": {
+          "x": -700,
+          "y": 900
+        },
+        "config": {
+          "catchLog": "Checked where the recovery code will be read",
+          "catchLevel": "info"
+        }
+      },
+      {
+        "id": "n_rc_rd",
+        "kind": "imap.waitForMessage",
+        "position": {
+          "x": -460,
+          "y": 970
+        },
+        "config": {
+          "recipient": "",
+          "domainId": "",
+          "preferRunInbox": true,
+          "codeOnly": true,
+          "codeRegex": "(",
+          "timeoutMs": 1000,
+          "into": "recProbeCode",
+          "statusText": "Checking the recovery code inbox"
+        }
+      },
+      {
+        "id": "n_rc_rd_br",
+        "kind": "branch",
+        "position": {
+          "x": -700,
+          "y": 1040
+        },
+        "config": {
+          "op": "matches",
+          "left": "{{LAST_ERROR}}",
+          "right": "domainId or mailboxLabel is required|chosen mailbox is unavailable"
+        }
+      },
+      {
+        "id": "n_rc_fail_inbox",
+        "kind": "fail",
+        "position": {
+          "x": -460,
+          "y": 1110
+        },
+        "config": {
+          "message": "{{inputs.recoveryDomain}} is not saved in Settings → Catchalls, so there is no mailbox to read its code from. On the Inbox tab, set Recovery code inbox to AYCD, Mailman or a mailbox that gets this domain's mail, or save the catch-all in Settings. Nothing was signed up. (no retry)"
+        }
+      },
+      {
+        "id": "n_rc_mode_free",
+        "kind": "setVar",
+        "position": {
+          "x": -700,
+          "y": 1180
+        },
+        "config": {
+          "name": "recMode",
+          "value": "free"
+        }
+      },
+      {
+        "id": "n_rc_free_log",
+        "kind": "log",
+        "position": {
+          "x": -460,
+          "y": 1250
+        },
+        "config": {
+          "level": "info",
+          "message": "Recovery email will be made on {{inputs.recoveryDomain}} (not a saved catch-all); its code is read where the Inbox tab says"
+        }
+      },
+      {
+        "id": "n_rf_mode_br",
+        "kind": "branch",
+        "position": {
+          "x": 1160,
+          "y": 1850
+        },
+        "config": {
+          "op": "==",
+          "left": "{{recMode}}",
+          "right": "free"
+        }
+      },
+      {
+        "id": "n_rf_build",
+        "kind": "evaluate",
+        "position": {
+          "x": 920,
+          "y": 1920
+        },
+        "config": {
+          "into": "recFree",
+          "script": "// The recovery address on a domain that is not a saved catch-all: the same\n// name as the account, cleaned the way the app cleans a catch-all name.\nvar local = \"{{emailLocal}}\".trim().toLowerCase().replace(/[^a-z0-9._-]/g, \"\").replace(/\\.{2,}/g, \".\").replace(/^\\.+|\\.+$/g, \"\").slice(0, 64);\nvar d = \"{{inputs.recoveryDomain}}\".trim().toLowerCase();\nvar at = d.lastIndexOf(\"@\");\nif (at >= 0) d = d.slice(at + 1);\nif (!local || !d) throw new Error(\"recovery email could not be built\");\nreturn { email: local + \"@\" + d, domain: d };",
+          "progress": false
+        }
+      },
+      {
+        "id": "n_rf_set",
+        "kind": "setVar",
+        "position": {
+          "x": 1160,
+          "y": 1990
+        },
+        "config": {
+          "name": "recoveryEmail",
+          "value": "{{recFree.email}}"
+        }
+      },
+      {
+        "id": "n_rf_id",
+        "kind": "setVar",
+        "position": {
+          "x": 920,
+          "y": 2060
+        },
+        "config": {
+          "name": "recoveryEmailDomainId",
+          "value": ""
+        }
       }
     ],
     "edges": [
@@ -3342,12 +3598,6 @@
         "from": "n_s_domain",
         "fromPort": "next",
         "to": "n_s_dob"
-      },
-      {
-        "id": "e6",
-        "from": "n_s_dob",
-        "fromPort": "next",
-        "to": "n_dup_tc"
       },
       {
         "id": "e7",
@@ -3876,12 +4126,6 @@
         "from": "n_after_hold_again",
         "fromPort": "false",
         "to": "n_passkey_off_1"
-      },
-      {
-        "id": "e_r1",
-        "from": "n_rec_on",
-        "fromPort": "false",
-        "to": "n_rec_make"
       },
       {
         "id": "e_r2",
@@ -5034,12 +5278,168 @@
         "from": "n_im_tonote",
         "fromPort": "next",
         "to": "n_im_tc"
+      },
+      {
+        "id": "e_rc_1",
+        "from": "n_s_dob",
+        "fromPort": "next",
+        "to": "n_rc_on"
+      },
+      {
+        "id": "e_rc_2",
+        "from": "n_rc_on",
+        "fromPort": "true",
+        "to": "n_dup_tc"
+      },
+      {
+        "id": "e_rc_3",
+        "from": "n_rc_on",
+        "fromPort": "false",
+        "to": "n_rc_tc"
+      },
+      {
+        "id": "e_rc_4",
+        "from": "n_rc_tc",
+        "fromPort": "loop",
+        "to": "n_rc_probe"
+      },
+      {
+        "id": "e_rc_5",
+        "from": "n_rc_probe",
+        "fromPort": "next",
+        "to": "n_rc_tc"
+      },
+      {
+        "id": "e_rc_6",
+        "from": "n_rc_tc",
+        "fromPort": "exit",
+        "to": "n_rc_saved_br"
+      },
+      {
+        "id": "e_rc_7",
+        "from": "n_rc_saved_br",
+        "fromPort": "true",
+        "to": "n_rc_mode_saved"
+      },
+      {
+        "id": "e_rc_8",
+        "from": "n_rc_mode_saved",
+        "fromPort": "next",
+        "to": "n_dup_tc"
+      },
+      {
+        "id": "e_rc_9",
+        "from": "n_rc_saved_br",
+        "fromPort": "false",
+        "to": "n_rc_dom_br"
+      },
+      {
+        "id": "e_rc_10",
+        "from": "n_rc_dom_br",
+        "fromPort": "false",
+        "to": "n_rc_typed_br"
+      },
+      {
+        "id": "e_rc_11",
+        "from": "n_rc_typed_br",
+        "fromPort": "false",
+        "to": "n_rc_fail_none"
+      },
+      {
+        "id": "e_rc_12",
+        "from": "n_rc_typed_br",
+        "fromPort": "true",
+        "to": "n_rc_fail_form"
+      },
+      {
+        "id": "e_rc_13",
+        "from": "n_rc_dom_br",
+        "fromPort": "true",
+        "to": "n_rc_rd_tc"
+      },
+      {
+        "id": "e_rc_14",
+        "from": "n_rc_rd_tc",
+        "fromPort": "loop",
+        "to": "n_rc_rd"
+      },
+      {
+        "id": "e_rc_15",
+        "from": "n_rc_rd",
+        "fromPort": "next",
+        "to": "n_rc_rd_tc"
+      },
+      {
+        "id": "e_rc_16",
+        "from": "n_rc_rd_tc",
+        "fromPort": "exit",
+        "to": "n_rc_rd_br"
+      },
+      {
+        "id": "e_rc_17",
+        "from": "n_rc_rd_br",
+        "fromPort": "true",
+        "to": "n_rc_fail_inbox"
+      },
+      {
+        "id": "e_rc_18",
+        "from": "n_rc_rd_br",
+        "fromPort": "false",
+        "to": "n_rc_mode_free"
+      },
+      {
+        "id": "e_rc_19",
+        "from": "n_rc_mode_free",
+        "fromPort": "next",
+        "to": "n_rc_free_log"
+      },
+      {
+        "id": "e_rc_20",
+        "from": "n_rc_free_log",
+        "fromPort": "next",
+        "to": "n_dup_tc"
+      },
+      {
+        "id": "e_rc_21",
+        "from": "n_rec_on",
+        "fromPort": "false",
+        "to": "n_rf_mode_br"
+      },
+      {
+        "id": "e_rc_22",
+        "from": "n_rf_mode_br",
+        "fromPort": "false",
+        "to": "n_rec_make"
+      },
+      {
+        "id": "e_rc_23",
+        "from": "n_rf_mode_br",
+        "fromPort": "true",
+        "to": "n_rf_build"
+      },
+      {
+        "id": "e_rc_24",
+        "from": "n_rf_build",
+        "fromPort": "next",
+        "to": "n_rf_set"
+      },
+      {
+        "id": "e_rc_25",
+        "from": "n_rf_set",
+        "fromPort": "next",
+        "to": "n_rf_id"
+      },
+      {
+        "id": "e_rc_26",
+        "from": "n_rf_id",
+        "fromPort": "next",
+        "to": "n_rec_note"
       }
     ],
     "author": {
       "name": "Sete_",
       "publicKey": "QaSCIhcaF+1ye4bc5CFsZ3JQLzVWmIWq0/eri7m6g4E=",
-      "signature": "IbESt94jtNJ6SIpKhW04iJ4PtxtKGVlVyjXOv1h/wdRGeBP3QJ2Vxt2zNsQcbIKsHE9EU4POcVsHMc6KxtGgAg=="
+      "signature": "CqJijeNYb7s4qOZuuBdxwflj62VI9+2q9v3cjVyzT1mkgCYKW7R3grEwPSpxJmfH8TAJ3SLS9TtAtS1k44IICQ=="
     },
     "runSchema": {
       "schemaVersion": 1,
@@ -5093,7 +5493,7 @@
             {
               "label": "Recovery code inbox",
               "ownDefault": "The catch-all's own mailbox",
-              "hint": "Where the code Microsoft sends to the recovery email is read. Default: the mailbox saved with the catch-all the address is made on (Settings → Catchalls). Pick AYCD, Mailman, a Key Vault mailbox or another catch-all if that mail lands somewhere else.",
+              "hint": "Where the code Microsoft sends to the recovery email is read. Default: the mailbox saved with the catch-all the address is made on (Settings → Catchalls). Pick AYCD, Mailman, a Key Vault mailbox or another catch-all if that mail lands somewhere else. A domain that is not a saved catch-all has no mailbox of its own, so it needs one of these.",
               "visibleWhen": {
                 "input": "recoveryCatchall",
                 "equals": true
@@ -5144,23 +5544,23 @@
         {
           "id": "recoveryCatchall",
           "type": "boolean",
-          "label": "Add a recovery email from your catch-all",
+          "label": "Add a recovery email on your own domain",
           "default": true,
-          "hint": "When Microsoft asks for another email after sign-up, adds <account name>@<your catch-all domain> and reads the code it sends. Where the code is read: Inbox tab."
+          "hint": "When Microsoft asks for another email after sign-up, adds <account name>@<your domain> and reads the code it sends. Where the code is read: Inbox tab."
         },
         {
           "id": "recoveryDomain",
           "type": "text",
-          "label": "Catch-all domain (optional)",
+          "label": "Recovery email domain (optional)",
           "default": "",
-          "hint": "Which catch-all the address is made on: its domain or its label. Empty = the catch-all picked on the Inbox tab, else the first one in Settings → Catchalls."
+          "hint": "The domain the address is made on. Either a catch-all saved in Settings → Catchalls (its domain or its label), or any other domain of yours, typed like example.com: for that one, set Recovery code inbox on the Inbox tab to AYCD, Mailman or a mailbox that gets its mail. Empty = the catch-all picked on the Inbox tab, else the first one in Settings → Catchalls."
         },
         {
           "id": "backupEmail",
           "type": "text",
           "label": "Fixed backup email (optional)",
           "default": "",
-          "hint": "Only used when the catch-all option above is off: typed on the backup-email page, with no code read. Leave empty to skip that page."
+          "hint": "Only used when the recovery email option above is off: typed on the backup-email page, with no code read. Leave empty to skip that page."
         },
         {
           "id": "enableImap",
